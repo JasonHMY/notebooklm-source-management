@@ -1440,10 +1440,6 @@
         }
     });
     const {
-        createBatchCountMessageChildren,
-        collectBatchCountSnapshot,
-        animateBatchCountElement,
-        animateBatchCountChanges,
         getNormalizedSearchQuery,
         createHighlightedTextChildren,
         collectSearchExpandedGroupIds,
@@ -6872,6 +6868,7 @@
             state.isBatchMode = !state.isBatchMode;
             pendingBatchKeys.clear();
             closeSourceActionMenu();
+            if (!state.isBatchMode) listMotion.request('standard');
             render();
         });
 
@@ -7337,10 +7334,6 @@
             _commitDragForTest: treeInteractionsModule.commitDrag,
             _cancelDragForTest: treeInteractionsModule.cancelDrag,
             _moveFromDragHandleForTest: treeInteractionsModule.moveFromDragHandle,
-            _createBatchCountMessageChildrenForTest: createBatchCountMessageChildren,
-            _collectBatchCountSnapshotForTest: collectBatchCountSnapshot,
-            _animateBatchCountElementForTest: animateBatchCountElement,
-            _animateBatchCountChangesForTest: animateBatchCountChanges,
             _getNormalizedSearchQueryForTest: getNormalizedSearchQuery,
             _createHighlightedTextChildrenForTest: createHighlightedTextChildren,
             _collectSearchExpandedGroupIdsForTest: collectSearchExpandedGroupIds,

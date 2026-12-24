@@ -383,7 +383,9 @@
             const documentObj = getDocument();
             const shadowRoot = getShadowRoot();
             const active = documentObj?.activeElement;
-            if (!keys || shadowRoot?.activeElement) return false;
+            const focused = shadowRoot?.activeElement;
+            // The batch button only holds it because the bar just closed.
+            if (!keys || (focused && focused.id !== 'sp-batch-action-btn')) return false;
             if (active && active !== documentObj.body && active !== shadowRoot?.host) return false;
             for (const key of keys) {
                 const isSource = key.startsWith('source:');
@@ -3760,6 +3762,7 @@
                 clearLastBatchDeleteResult();
                 state.isBatchMode = false;
                 pendingBatchKeys.clear();
+                listMotion.request('standard');
                 render();
                 return;
             }

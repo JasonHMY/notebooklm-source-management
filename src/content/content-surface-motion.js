@@ -66,7 +66,7 @@
                     element.style.setProperty('--sp-from-transform', states[index].transform);
                 }
                 element.classList.add('closing');
-                options.host?.appendChild(element);
+                if (options.host && element !== options.host) options.host.appendChild(element);
             });
 
             setTimeout(finish, STUCK_EXIT_MS);

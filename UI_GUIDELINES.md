@@ -1095,11 +1095,14 @@ Batch action bar style:
 - Radius `16px`
 - Sticky to bottom
 - Compact wrapping layout
+- Slides in from and back out at the bottom edge; on the way out it plays in `.sp-batch-exit-layer` above the list, so the list has already closed the gap
 
 Rules:
 
 - Temporary mode UI should layer on top of the system, not replace it.
 - When introducing a new mode, prefer banner + sticky action area rather than rebuilding the whole screen.
+- Counts change at once, never by counting up. Show `ui_batch_selected_count` while every selected source is visible, and `ui_batch_selection_breakdown` as soon as a filter hides one.
+- The bar takes its own room after the last row, and `scroll-padding-bottom` follows its height, so no row or keyboard focus ends up behind it. When it closes with focus inside, focus goes to `#sp-batch-action-btn`; a deletion still prefers the neighbouring row.
 - With zero selected sources, render only Cancel, the selection count, and Select visible. Reveal clear-selection controls and the batch action group only after at least one source is selected.
 - Select visible is scoped to sources that remain visible and operable after the current search, quick view, tag filter, isolation, and folder-collapse state. It must not silently select filtered, collapsed/hidden/inert, failed, loading, native-checkbox-less, or deletion-pending rows.
 - Batch delete must skip sources without a native action menu, keep them selected for plugin-local organization, and explain the excluded count before or after deletion.

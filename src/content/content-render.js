@@ -193,8 +193,6 @@
             toStartStyle: () => ''
         };
 
-        const BATCH_COUNT_MARKER = '__COUNT__';
-        const COUNT_UP_DURATION_MS = 320;
         const DEFAULT_SOURCE_WINDOW_THRESHOLD = 240;
         const DEFAULT_SOURCE_WINDOW_OVERSCAN = 20;
         const DEFAULT_SOURCE_WINDOW_ROW_HEIGHT = 44;
@@ -799,132 +797,6 @@
             return expandedGroupIds;
         }
 
-        function parseCountValue(value) {
-            const parsed = Number.parseInt(String(value ?? '').replace(/[^\d-]/g, ''), 10);
-            return Number.isFinite(parsed) ? parsed : null;
-        }
-
-        function createBatchCountMessageChildren(messageKey, count, countId) {
-            const countText = String(count);
-            const markerMessage = getMessage(messageKey, [BATCH_COUNT_MARKER]);
-            if (typeof markerMessage !== 'string' || !markerMessage.includes(BATCH_COUNT_MARKER)) {
-                return [getMessage(messageKey, [countText])];
-            }
-
-            const markerIndex = markerMessage.indexOf(BATCH_COUNT_MARKER);
-            const prefix = markerMessage.slice(0, markerIndex);
-            const suffix = markerMessage.slice(markerIndex + BATCH_COUNT_MARKER.length);
-            const children = [];
-
-            if (prefix) children.push(prefix);
-            children.push(el('span', {
-                className: 'sp-count-up-number',
-                dataset: {
-                    countId,
-                    countValue: countText
-                }
-            }, [countText]));
-            if (suffix) children.push(suffix);
-
-            return children;
-        }
-
-        function collectBatchCountSnapshot(container) {
-            const snapshot = new Map();
-            if (!container || typeof container.querySelectorAll !== 'function') return snapshot;
-
-            Array.from(container.querySelectorAll('.sp-count-up-number[data-count-id]')).forEach((node) => {
-                const countId = node?.dataset?.countId || node?.getAttribute?.('data-count-id');
-                const rawValue = node?.textContent || node?.dataset?.countValue || node?.getAttribute?.('data-count-value');
-                const value = parseCountValue(rawValue);
-                if (countId && value !== null) {
-                    snapshot.set(countId, value);
-                }
-            });
-
-            return snapshot;
-        }
-
-        function isReducedMotionPreferred() {
-            const win = typeof window !== 'undefined' ? window : null;
-            return Boolean(
-                win &&
-                typeof win.matchMedia === 'function' &&
-                win.matchMedia('(prefers-reduced-motion: reduce)').matches
-            );
-        }
-
-        function animateBatchCountElement(element, fromValue, toValue) {
-            if (!element || fromValue === toValue) return false;
-
-            const win = typeof window !== 'undefined' ? window : null;
-            const requestFrame = win && typeof win.requestAnimationFrame === 'function'
-                ? win.requestAnimationFrame.bind(win)
-                : null;
-            const cancelFrame = win && typeof win.cancelAnimationFrame === 'function'
-                ? win.cancelAnimationFrame.bind(win)
-                : null;
-
-            if (isReducedMotionPreferred() || !requestFrame) {
-                element.textContent = String(toValue);
-                return false;
-            }
-
-            if (element.__spCountTweenFrame && cancelFrame) {
-                cancelFrame(element.__spCountTweenFrame);
-            }
-
-            element.textContent = String(fromValue);
-            let startTime = null;
-            const easeOutCubic = (progress) => 1 - Math.pow(1 - progress, 3);
-            const step = (timestamp) => {
-                if (startTime === null) startTime = timestamp;
-                const progress = Math.min(1, (timestamp - startTime) / COUNT_UP_DURATION_MS);
-                const eased = easeOutCubic(progress);
-                const nextValue = Math.round(fromValue + ((toValue - fromValue) * eased));
-                element.textContent = String(nextValue);
-
-                if (progress < 1) {
-                    element.__spCountTweenFrame = requestFrame(step);
-                    return;
-                }
-
-                element.textContent = String(toValue);
-                element.__spCountTweenFrame = null;
-            };
-
-            element.__spCountTweenFrame = requestFrame(step);
-            return true;
-        }
-
-        function animateBatchCountChanges(container, previousSnapshot) {
-            if (
-                !previousSnapshot ||
-                previousSnapshot.size === 0 ||
-                !container ||
-                typeof container.querySelectorAll !== 'function'
-            ) {
-                return 0;
-            }
-
-            let animatedCount = 0;
-            Array.from(container.querySelectorAll('.sp-count-up-number[data-count-id]')).forEach((node) => {
-                const countId = node?.dataset?.countId || node?.getAttribute?.('data-count-id');
-                if (!countId || !previousSnapshot.has(countId)) return;
-
-                const fromValue = previousSnapshot.get(countId);
-                const rawTargetValue = node?.dataset?.countValue || node?.getAttribute?.('data-count-value') || node?.textContent;
-                const toValue = parseCountValue(rawTargetValue);
-                if (fromValue === null || toValue === null || fromValue === toValue) return;
-
-                if (animateBatchCountElement(node, fromValue, toValue)) {
-                    animatedCount += 1;
-                }
-            });
-
-            return animatedCount;
-        }
-
         function getGroupEffectiveState(group) {
             const groupsById = getGroupsById();
             const sourcesByKey = getSourcesByKey();
@@ -1447,6 +1319,42 @@
             layer.addEventListener('keydown', handleSourceActionMenuKeydown);
             shadowRoot.appendChild(layer);
             return layer;
+        }
+
+        let batchBarStartStyle = null;
+
+        function getBatchBarStartStyle() {
+            batchBarStartStyle ??= surfaceMotion.toStartStyle(surfaceMotion.resume('batch-bar')?.[0]);
+            return batchBarStartStyle || null;
+        }
+
+        // Lets the bar slide out over the list instead of inside it, so it no longer
+        // takes any room there. Returns whether it held the focus.
+        function retireBatchActionBar(list) {
+            batchBarStartStyle = null;
+            const bar = list.querySelector?.('.sp-batch-action-bar');
+            const container = list.parentElement;
+            if (!container || typeof bar?.getAnimations !== 'function') return false;
+            const hadFocus = bar.contains(getShadowRoot().activeElement);
+            const outer = container.getBoundingClientRect();
+            const viewport = list.getBoundingClientRect();
+            const host = getDocument().createElement('div');
+            host.className = 'sp-batch-exit-layer';
+            Object.assign(host.style, {
+                left: `${viewport.left - outer.left - container.clientLeft}px`,
+                top: `${viewport.top - outer.top - container.clientTop}px`,
+                width: `${viewport.width}px`,
+                height: `${viewport.height}px`
+            });
+            Object.assign(bar.style, {
+                top: `${bar.offsetTop - list.scrollTop}px`,
+                bottom: 'auto',
+                left: `${bar.offsetLeft}px`,
+                width: `${bar.offsetWidth}px`
+            });
+            container.appendChild(host);
+            surfaceMotion.leave('batch-bar', [bar, host], { host });
+            return hadFocus;
         }
 
         // Open menus and, for one reopened while it was still leaving, the look it resumes from.
@@ -2862,7 +2770,8 @@
                 );
                 const actionBar = el('div', {
                     className: 'sp-batch-action-bar',
-                    role: 'listitem'
+                    role: 'listitem',
+                    style: getBatchBarStartStyle()
                 }, [
                     el('div', {
                         className: 'sp-batch-toolbar',
@@ -2875,10 +2784,12 @@
                             role: 'status',
                             'aria-live': 'polite',
                             'aria-atomic': 'true'
-                        }, [getMessage('ui_batch_selection_breakdown', [
-                            String(visibleSelectedCount),
-                            String(hiddenSelectedCount)
-                        ])]),
+                        }, [hiddenSelectedCount > 0
+                            ? getMessage('ui_batch_selection_breakdown', [
+                                String(visibleSelectedCount),
+                                String(hiddenSelectedCount)
+                            ])
+                            : getMessage('ui_batch_selected_count', [String(visibleSelectedCount)])]),
                         el('button', {
                             className: 'sp-button sp-glare-hover sp-batch-select-visible-btn',
                             disabled: visibleBatchOperableKeys.size === 0 || allVisibleSelected || getIsDeletingSources()
@@ -2924,7 +2835,7 @@
                                     disabled: getIsDeletingSources()
                                 }, getIsDeletingSources()
                                     ? [getMessage('ui_deleting')]
-                                    : createBatchCountMessageChildren('ui_delete_count', pendingBatchKeys.size, 'batch-delete'))
+                                    : [getMessage('ui_delete_count', [String(pendingBatchKeys.size)])])
                             ])
                             : null
                     ])
@@ -2959,7 +2870,7 @@
                 hiddenSelected: batchHiddenSelectedCount,
                 visibleBatchOperable: visibleBatchOperableKeys.size
             });
-            const previousBatchCountSnapshot = collectBatchCountSnapshot(listContainer);
+            const didBatchBarLoseFocus = !state.isBatchMode && retireBatchActionBar(listContainer);
             if (typeof deps.onBeforeRowsPatch === 'function') {
                 try { deps.onBeforeRowsPatch(); } catch (_) { /* ignore hook errors */ }
             }
@@ -2987,7 +2898,14 @@
                     listContainer.dataset[key] = Number(value).toFixed(3);
                 }
             });
-            animateBatchCountChanges(listContainer, previousBatchCountSnapshot);
+            if (didBatchBarLoseFocus && !shadowRoot.activeElement) batchToggleBtn?.focus();
+            // Keyboard focus must not stop on a row that is still behind the bar.
+            const batchBarHeight = state.isBatchMode
+                ? listContainer.querySelector?.('.sp-batch-action-bar')?.offsetHeight
+                : 0;
+            if (listContainer.style) {
+                listContainer.style.scrollPaddingBottom = batchBarHeight ? `${batchBarHeight + 16}px` : '';
+            }
             renderSourceActionMenuLayer();
 
             // Post-render hook: when a drag is in progress, the reflow session's
@@ -3051,10 +2969,6 @@
         }
 
         return {
-            createBatchCountMessageChildren,
-            collectBatchCountSnapshot,
-            animateBatchCountElement,
-            animateBatchCountChanges,
             getNormalizedSearchQuery,
             createHighlightedTextChildren,
             updateSearchResultCount,

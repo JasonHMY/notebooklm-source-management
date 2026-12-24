@@ -102,9 +102,6 @@ const createRenderTestElement = (tag, attrs = {}, children = []) => {
                 const classes = String(candidate.className || '').split(/\s+/);
                 if (selector === '.sp-source-actions-menu') return classes.includes('sp-source-actions-menu');
                 if (selector === '.sp-source-actions-menu-item') return classes.includes('sp-source-actions-menu-item');
-                if (selector === '.sp-count-up-number[data-count-id]') {
-                    return classes.includes('sp-count-up-number') && Boolean(candidate.dataset?.countId);
-                }
                 return false;
             };
             const visit = (candidate) => {
@@ -953,10 +950,8 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('sp-folder-pop');
         expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('@keyframes sp-batch-selected-pop');
         expect(selectedSource).not.toContain('animation:');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-batch-bar-enter');
         expect(selectedSource).toContain('transition:');
-        expect(batchActionBar).toContain('animation: sp-batch-bar-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;');
-        expect(batchActionBar).toContain('transition:');
+        expect(batchActionBar).toContain('sp-batch-bar-open var(--sp-surface-in) var(--sp-ease-spring);');
     });
 
     it('defines modal option stagger motion and reduced-motion fallbacks', () => {
@@ -971,15 +966,11 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.source-item.selected-for-batch,');
     });
 
-    it('defines count-up number styling and keeps the batch cancel button unsqueezed', () => {
+    it('keeps the batch cancel button unsqueezed', () => {
         jest.resetModules();
         require('../../src/content/content-style-text.js');
 
-        const countUpNumber = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-count-up-number {');
         const cancelBatchButton = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-cancel-batch-btn {');
-        expect(countUpNumber).toContain('display: inline-block;');
-        expect(countUpNumber).toContain('font-variant-numeric: tabular-nums;');
-        expect(countUpNumber).toContain('min-width: 1ch;');
         expect(cancelBatchButton).toContain('flex: 0 0 auto;');
         expect(cancelBatchButton).toContain('min-width: 72px;');
     });
@@ -1348,41 +1339,6 @@ describe('batch count and source menu motion rendering', () => {
         expect(quickRail.hidden).toBe(true);
     });
 
-    it('wraps localized batch counts without changing button text', () => {
-        const renderModule = createContentRender({
-            el: createRenderTestElement,
-            getMessage: (key, substitutions = []) => {
-                if (key === 'ui_batch_add_count') return `Add (${substitutions[0]})`;
-                if (key === 'ui_delete_count') return `Delete (${substitutions[0]})`;
-                return key;
-            }
-        });
-
-        const addChildren = renderModule.createBatchCountMessageChildren('ui_batch_add_count', 2, 'batch-add');
-        const deleteChildren = renderModule.createBatchCountMessageChildren('ui_delete_count', 2, 'batch-delete');
-        const addLabel = addChildren.map((child) => (typeof child === 'string' ? child : child.textContent)).join('');
-        const deleteLabel = deleteChildren.map((child) => (typeof child === 'string' ? child : child.textContent)).join('');
-        const addCount = addChildren.find((child) => child?.className === 'sp-count-up-number');
-        const deleteCount = deleteChildren.find((child) => child?.className === 'sp-count-up-number');
-
-        expect(addLabel).toBe('Add (2)');
-        expect(deleteLabel).toBe('Delete (2)');
-        expect(addCount.dataset).toEqual({ countId: 'batch-add', countValue: '2' });
-        expect(deleteCount.dataset).toEqual({ countId: 'batch-delete', countValue: '2' });
-    });
-
-    it('falls back to the plain localized label when a locale does not include the count marker', () => {
-        const renderModule = createContentRender({
-            el: createRenderTestElement,
-            getMessage: (key, substitutions = []) => {
-                if (substitutions[0] === '__COUNT__') return 'Add selected';
-                return `Add (${substitutions[0]})`;
-            }
-        });
-
-        expect(renderModule.createBatchCountMessageChildren('ui_batch_add_count', 3, 'batch-add')).toEqual(['Add (3)']);
-    });
-
     it('maps semantic text segments to highlighted DOM spans', () => {
         const renderModule = createContentRender({ el: createRenderTestElement });
 
@@ -1500,57 +1456,6 @@ describe('batch count and source menu motion rendering', () => {
         });
     });
 
-    it('animates changed batch counts and skips unchanged counts', () => {
-        const renderModule = createContentRender({ el: createRenderTestElement });
-        const countNode = createRenderTestElement('span', {
-            className: 'sp-count-up-number',
-            dataset: {
-                countId: 'batch-add',
-                countValue: '3'
-            }
-        }, ['3']);
-        const container = {
-            querySelectorAll: jest.fn(() => [countNode])
-        };
-
-        expect(renderModule.animateBatchCountChanges(container, new Map([['batch-add', 1]]))).toBe(1);
-        expect(countNode.textContent).toBe('1');
-        expect(global.window.requestAnimationFrame).toHaveBeenCalledTimes(1);
-
-        const firstFrame = global.__rafCallbacks.shift();
-        firstFrame(0);
-        expect(countNode.textContent).toBe('1');
-
-        const finalFrame = global.__rafCallbacks.shift();
-        finalFrame(320);
-        expect(countNode.textContent).toBe('3');
-
-        global.window.requestAnimationFrame.mockClear();
-        expect(renderModule.animateBatchCountChanges(container, new Map([['batch-add', 3]]))).toBe(0);
-        expect(global.window.requestAnimationFrame).not.toHaveBeenCalled();
-    });
-
-    it('collects existing batch count values by stable count id', () => {
-        const renderModule = createContentRender({ el: createRenderTestElement });
-        const addCount = createRenderTestElement('span', {
-            className: 'sp-count-up-number',
-            dataset: { countId: 'batch-add', countValue: '4' }
-        }, ['4']);
-        const deleteCount = createRenderTestElement('span', {
-            className: 'sp-count-up-number',
-            dataset: { countId: 'batch-delete', countValue: '4' }
-        }, ['4']);
-
-        const snapshot = renderModule.collectBatchCountSnapshot({
-            querySelectorAll: jest.fn(() => [addCount, deleteCount])
-        });
-
-        expect(snapshot).toEqual(new Map([
-            ['batch-add', 4],
-            ['batch-delete', 4]
-        ]));
-    });
-
     it('renders batch action labels without repeated counts and keeps delete count stable', () => {
         const listContainer = createRenderTestElement('div', { id: 'sources-list' });
         const pendingBatchKeys = new Set(['source-1', 'source-2']);
@@ -1609,19 +1514,11 @@ describe('batch count and source menu motion rendering', () => {
         expect(removeTagsButton.textContent).toBe('Remove Tags');
         expect(ungroupButton.textContent).toBe('Ungroup');
         expect(deleteButton.textContent).toBe('Delete (2)');
-        expect(selectedCount.textContent).toBe('ui_batch_selection_breakdown');
+        expect(selectedCount.textContent).toBe('ui_batch_selected_count');
         expect(selectedCount.attrs['aria-live']).toBe('polite');
         expect(selectVisibleButton.attrs.disabled).toBe(true);
         expect(clearSelectionButton.attrs.disabled).toBe(false);
         expect(clearHiddenButton.attrs.disabled).toBe(true);
-        expect(findRenderTestNodesByClass(addFolderButton, 'sp-count-up-number')).toHaveLength(0);
-        expect(findRenderTestNodesByClass(addTagsButton, 'sp-count-up-number')).toHaveLength(0);
-        expect(findRenderTestNodesByClass(removeTagsButton, 'sp-count-up-number')).toHaveLength(0);
-        expect(findRenderTestNodesByClass(ungroupButton, 'sp-count-up-number')).toHaveLength(0);
-        expect(findRenderTestNodesByClass(deleteButton, 'sp-count-up-number')[0].dataset).toEqual({
-            countId: 'batch-delete',
-            countValue: '2'
-        });
     });
 
     it('excludes collapsed descendants from the select-visible state but includes search-expanded matches', () => {
@@ -2560,16 +2457,6 @@ describe('batch count and source menu motion rendering', () => {
         expect(items[0].attrs['aria-disabled']).toBe('true');
         expect(items[1].disabled).toBe(false);
         expect(items[1].attrs['aria-disabled']).toBeNull();
-    });
-
-    it('keeps deleting state as plain text instead of rendering a count span', () => {
-        const source = fs.readFileSync(path.join(__dirname, '../../src/content/content-render.js'), 'utf8');
-
-        expect(source).toContain("? [getMessage('ui_deleting')]");
-        expect(source).toContain(": createBatchCountMessageChildren('ui_delete_count', pendingBatchKeys.size, 'batch-delete')");
-        expect(source).not.toContain("createBatchCountMessageChildren('ui_batch_add_tags_count'");
-        expect(source).not.toContain("createBatchCountMessageChildren('ui_batch_remove_tags_count'");
-        expect(source).not.toContain("createBatchCountMessageChildren('ui_batch_ungroup_count'");
     });
 
     it('renders list reveal indexes in visible tree order and caps long-list delay indexes', () => {

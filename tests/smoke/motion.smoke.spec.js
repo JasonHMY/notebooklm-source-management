@@ -414,3 +414,86 @@ test('a dialog hands focus back at once and is removed when its exit really ends
     ))).toBe('sp-settings-btn');
     await page.close();
 });
+
+test('the batch bar comes and goes at the bottom, counts change at once and focus returns', async () => {
+    const page = await openNotebook(60, 'batch');
+    const result = await page.evaluate(async () => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        const list = root.querySelector('#sources-list');
+        const toggle = root.querySelector('#sp-batch-action-btn');
+        const top = (element) => element.getBoundingClientRect().top;
+        const cell = () => {
+            const row = list.querySelector('.source-item');
+            const box = row.querySelector('input').getBoundingClientRect();
+            return [box.x, box.y, box.width, box.height, row.getBoundingClientRect().height].map(Math.round);
+        };
+        const finish = (element) => element.getAnimations().forEach((animation) => animation.finish());
+        const cellBefore = cell();
+        toggle.click();
+        const cellAfter = cell();
+        const bar = list.querySelector('.sp-batch-action-bar');
+        const start = top(bar) - list.getBoundingClientRect().bottom;
+        finish(bar);
+        const count = () => root.querySelector('.sp-batch-selection-count').textContent;
+        root.querySelectorAll('.sp-batch-checkbox')[0].click();
+        const one = [count(), root.querySelector('.sp-confirm-delete-btn').textContent];
+        const place = () => JSON.stringify(list.querySelectorAll('.source-item')[1].getBoundingClientRect());
+        const uncheckedPlace = place();
+        root.querySelectorAll('.sp-batch-checkbox')[1].click();
+        const two = [count(), root.querySelector('.sp-confirm-delete-btn').textContent];
+        const checkedInPlace = place() === uncheckedPlace;
+
+        list.scrollTop = list.scrollHeight;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        const rows = () => Array.from(list.querySelectorAll('.source-item'));
+        const last = rows().at(-1);
+        const clear = top(bar) - last.getBoundingClientRect().bottom;
+        const padded = parseFloat(getComputedStyle(list).scrollPaddingBottom) >= bar.offsetHeight;
+
+        const barTop = top(bar);
+        const lastTop = top(last);
+        root.querySelector('.sp-cancel-batch-btn').focus();
+        root.querySelector('.sp-cancel-batch-btn').click();
+        const leaving = root.querySelector('.sp-batch-action-bar');
+        const exit = {
+            inList: list.contains(leaving),
+            jumped: Math.abs(top(leaving) - barTop),
+            rowJumped: Math.abs(top(rows().at(-1)) - lastTop),
+            focus: root.activeElement?.id,
+            inert: leaving.inert,
+            duration: Math.max(...leaving.getAnimations().map((animation) => (
+                animation.effect.getComputedTiming().duration
+            )))
+        };
+        for (let index = 0; index < 11; index += 1) {
+            toggle.click();
+            await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        toggle.click();
+        return { cellBefore, cellAfter, start, one, two, checkedInPlace, clear, padded, exit };
+    });
+    expect(result.cellAfter).toEqual(result.cellBefore);
+    expect(result.start).toBeGreaterThanOrEqual(-1);
+    expect(result.one).toEqual(['1 selected', 'Delete (1)']);
+    expect(result.two).toEqual(['2 selected', 'Delete (2)']);
+    expect(result.checkedInPlace).toBe(true);
+    expect(result.clear).toBeGreaterThanOrEqual(0);
+    expect(result.padded).toBe(true);
+    expect(result.exit.jumped).toBeLessThan(1);
+    expect(result.exit.rowJumped).toBeLessThan(1);
+    expect(result.exit).toMatchObject({ inList: false, focus: 'sp-batch-action-btn', inert: true, duration: 229 });
+    await expect(page.locator('.sp-batch-action-bar, .sp-batch-exit-layer')).toHaveCount(0);
+    await page.close();
+});
+
+test('selected sources hidden by a search stay counted in the batch bar', async () => {
+    const page = await openNotebook(8, 'batch-hidden');
+    await page.locator('#sp-batch-action-btn').click();
+    await page.locator('.sp-batch-checkbox').nth(0).click();
+    await page.locator('.sp-batch-checkbox').nth(1).click();
+    await expect(page.locator('.sp-batch-selection-count')).toHaveText('2 selected');
+    await page.locator('#sp-search-btn').click();
+    await page.locator('#sp-search').fill('source 001');
+    await expect(page.locator('.sp-batch-selection-count')).toHaveText('1 visible selected · 1 hidden selected');
+    await page.close();
+});

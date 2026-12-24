@@ -3186,13 +3186,6 @@
                 border-radius: 12px;
             }
 
-            .sp-count-up-number {
-                display: inline-block;
-                min-width: 1ch;
-                text-align: center;
-                font-variant-numeric: tabular-nums;
-                line-height: 1;
-            }
 
             .sp-toggle-switch {
                 position: relative;
@@ -3262,10 +3255,8 @@
                 border: 1px dashed var(--sp-accent);
                 box-shadow: inset 0 0 0 1px rgba(0, 122, 255, 0.08);
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-fade-in) var(--sp-ease-fade),
+                    border-color var(--sp-fade-in) var(--sp-ease-fade);
             }
             .sp-batch-checkbox {
                 border-color: var(--sp-accent);
@@ -3275,15 +3266,13 @@
                 background-color: var(--sp-accent);
                 border-color: var(--sp-accent);
             }
-            @keyframes sp-batch-bar-enter {
-                0% {
-                    opacity: 0;
-                    transform: translateY(8px) scale(0.98);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translateY(0) scale(1);
-                }
+            /* 36px: the list's bottom safe area plus the bar's own inset. */
+            @keyframes sp-batch-bar-open {
+                from { transform: var(--sp-from-transform, translateY(calc(100% + 36px))); }
+            }
+            @keyframes sp-batch-bar-close {
+                from { transform: var(--sp-from-transform, none); }
+                to { transform: translateY(calc(100% + 36px)); }
             }
             .sp-batch-action-bar {
                 padding: 12px 16px;
@@ -3306,12 +3295,24 @@
                 overflow-x: hidden;
                 overflow-y: auto;
                 isolation: isolate;
-                animation: sp-batch-bar-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;
-                transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-base) var(--sp-ease-standard);
+                animation:
+                    sp-surface-fade-in var(--sp-fade-in) var(--sp-ease-fade),
+                    sp-batch-bar-open var(--sp-surface-in) var(--sp-ease-spring);
+            }
+            .sp-batch-action-bar.closing {
+                position: absolute;
+                margin: 0;
+                opacity: 0;
+                pointer-events: none;
+                animation:
+                    sp-surface-fade-out var(--sp-fade-out) var(--sp-ease-fade),
+                    sp-batch-bar-close var(--sp-surface-out) var(--sp-ease-spring);
+            }
+            .sp-batch-exit-layer {
+                position: absolute;
+                z-index: 5;
+                overflow: hidden;
+                pointer-events: none;
             }
             .sp-batch-action-bar::before {
                 content: '';
@@ -3330,6 +3331,7 @@
                 z-index: 1;
             }
             .sp-batch-toolbar {
+                font-variant-numeric: tabular-nums;
                 display: flex;
                 flex-wrap: wrap;
                 justify-content: space-between;
