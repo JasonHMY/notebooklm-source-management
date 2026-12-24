@@ -48,4 +48,42 @@ describe('content list motion', () => {
         expect(motion.capture(list).kind).toBe('quick');
         expect(motion.capture(list)).toBeNull();
     });
+
+    it('settles instead of animating a render that lands during a drag', () => {
+        let dragging = false;
+        const animations = [];
+        const row = {
+            dataset: { sourceKey: 'a' },
+            classList: { contains: () => false },
+            top: 0,
+            closest: () => null,
+            getBoundingClientRect: () => ({ top: row.top, bottom: row.top + 40, height: 40 }),
+            animate: () => {
+                const animation = { cancel: jest.fn() };
+                animations.push(animation);
+                return animation;
+            }
+        };
+        const list = {
+            animate: jest.fn(),
+            classList: { contains: (name) => name === 'sp-drag-active' && dragging },
+            contains: () => true,
+            querySelectorAll: () => [row],
+            getBoundingClientRect: () => ({ top: 0, bottom: 400 })
+        };
+        row.parentElement = list;
+        const motion = createContentListMotion({ now: () => 0, isReducedMotion: () => false });
+        motion.request('standard');
+        const before = motion.capture(list);
+        row.top = 80;
+        motion.commit(list, before);
+        expect(animations).toHaveLength(1);
+
+        dragging = true;
+        motion.request('standard');
+        expect(motion.capture(list)).toBeNull();
+        expect(animations[0].cancel).toHaveBeenCalledTimes(1);
+        dragging = false;
+        expect(motion.capture(list)).toBeNull();
+    });
 });

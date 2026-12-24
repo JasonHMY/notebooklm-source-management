@@ -117,6 +117,11 @@
         function capture(list) {
             const kind = requestedKind;
             requestedKind = null;
+            // Drag geometry needs rows at rest, also when undo renders mid-drag.
+            if (list?.classList?.contains('sp-drag-active')) {
+                finish();
+                return null;
+            }
             if (!kind || typeof list?.animate !== 'function') return null;
             const time = now();
             const rows = new Map();

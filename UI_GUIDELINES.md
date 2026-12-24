@@ -364,6 +364,7 @@ List motion (`content-list-motion.js`):
 - Rows never animate on mount. A render animates the list only when the caller asked for it with `listMotion.request('standard' | 'quick')` right before that render; scrolling, search typing, background sync, and drag landings never ask.
 - Only rows on screen are measured, matched by source key or group id. Rows visible before and after move from their old place on a critically damped spring that keeps position and speed when interrupted. New rows fade in with the move.
 - Removed rows fade out in `.sp-list-exit-layer`, which is inert, out of the accessibility tree, and carries no row keys. A row that comes back continues from the opacity it still had.
+- Nothing in the list animates during a drag: starting one ends what is running, and a render that lands meanwhile (undo) puts rows straight in place. A row caught mid-slide keeps the grabbed point under the pointer.
 - After a deletion, focus goes to the next row (or the previous one) unless the user has already focused something else.
 - `standard` is for adding, deleting, and undoing; `quick` is for filters. With reduced motion rows do not move, and new rows only fade (150ms).
 

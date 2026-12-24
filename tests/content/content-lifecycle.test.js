@@ -3239,6 +3239,26 @@ describe('manager launcher messaging', () => {
             .toEqual([nextPanel.panel, nextPanel.content]);
     });
 
+    it('observes a content container that replaced the old one in the same panel', () => {
+        const { panel, content } = createMockPanel({ visible: true, contentVisible: true });
+        const next = createMockPanel({ visible: true, contentVisible: true }).content;
+        let current = content;
+        const findInPanel = panel.querySelector;
+        panel.querySelector = (selector) => {
+            const found = findInPanel(selector);
+            return found === content ? current : found;
+        };
+        mod._setProjectId('test-project');
+        global.document.querySelector = jest.fn(() => panel);
+
+        mod.bindPanelLifecycleHooks(panel);
+        const observer = mod._getPanelResizeObserverForTest();
+        expect(observer.observe).toHaveBeenCalledTimes(2);
+        current = next;
+        mod.bindPanelLifecycleHooks(panel);
+        expect(observer.observe.mock.calls.slice(2).map(([target]) => target)).toEqual([panel, next]);
+    });
+
     it('schedules follow-up lifecycle checks from native header clicks', () => {
         const { panel, header } = createMockPanel({ visible: true });
 

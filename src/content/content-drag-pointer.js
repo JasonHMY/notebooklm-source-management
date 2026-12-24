@@ -27,6 +27,7 @@
                 handle: active.handle,
                 clientX: event.clientX,
                 clientY: event.clientY,
+                gripY: active.gripY,
                 pointerId: active.pointerId,
                 pointerType: active.pointerType,
                 sessionId: active.id
@@ -89,9 +90,11 @@
             } catch (_) {
                 return;
             }
+            const rowRect = handle.closest('.source-item, .group-header')?.getBoundingClientRect?.();
             session = {
                 id: ++nextSessionId,
                 handle,
+                gripY: rowRect ? event.clientY - rowRect.top : null,
                 pointerId: event.pointerId,
                 pointerType: event.pointerType,
                 startX: event.clientX,

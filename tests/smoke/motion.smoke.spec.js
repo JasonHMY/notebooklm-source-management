@@ -666,3 +666,200 @@ test('reduced motion keeps color and short fades but nothing travels or loops', 
     });
     await page.close();
 });
+
+const darkPanel = '.source-panel, .panel-header { background: rgb(32, 33, 36) !important; }';
+[
+    ['the system scheme', `@media (prefers-color-scheme: dark) { ${darkPanel} }`, null],
+    ['a class on <html>', `html.dark :is(${darkPanel.replace(' {', ') {')}`, 'documentElement'],
+    ['a class on <body>', `body.dark :is(${darkPanel.replace(' {', ') {')}`, 'body'],
+    ['a class on <html> with a color transition', `
+        .source-panel, .panel-header { transition: background-color 300ms linear !important; }
+        html.dark :is(${darkPanel.replace(' {', ') {')}`, 'documentElement']
+].forEach(([name, content, target], index) => test(`the panel follows the page when ${name} changes its theme`, async () => {
+    const page = await openNotebook(8, `theme-${index}`, { colorScheme: 'light' });
+    await page.addStyleTag({ content });
+    const read = () => page.evaluate(() => {
+        const host = document.querySelector('#sources-plus-root');
+        return {
+            page: getComputedStyle(document.querySelector('.panel-header')).backgroundColor,
+            manager: getComputedStyle(host).getPropertyValue('--sp-panel-bg').trim()
+        };
+    });
+    // Let the start-up work end, so that nothing else can copy the color.
+    await page.waitForTimeout(800);
+    const colors = [];
+    for (const dark of [false, true, false, true]) {
+        // One signal at a time, or one of them hides that the other is not heard.
+        if (target) {
+            await page.evaluate(([root, on]) => document[root].classList.toggle('dark', on), [target, dark]);
+        } else {
+            await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+        }
+        await page.waitForTimeout(700);
+        const now = await read();
+        expect(now.manager).toBe(now.page);
+        colors.push(now.page);
+    }
+    expect(colors[1]).toBe('rgb(32, 33, 36)');
+    expect(colors[0]).not.toBe(colors[1]);
+    expect(colors.slice(2)).toEqual(colors.slice(0, 2));
+
+    const idle = await page.evaluate(() => new Promise((resolve) => {
+        let count = 0;
+        const observer = new MutationObserver((records) => { count += records.length; });
+        const options = { subtree: true, childList: true, attributes: true, characterData: true };
+        observer.observe(document, options);
+        observer.observe(document.querySelector('#sources-plus-root').shadowRoot, options);
+        setTimeout(() => resolve(count), 1500);
+    }));
+    expect(idle).toBe(0);
+    await page.close();
+}));
+
+function readOrder(page) {
+    return page.evaluate(() => Array.from(
+        document.querySelector('#sources-plus-root').shadowRoot
+            .querySelectorAll('#sources-list :is(.source-item, .group-header, .ungrouped-header)'),
+        (row) => row.dataset.sourceKey || row.dataset.groupId || 'ungrouped'
+    ));
+}
+
+// Every animation the list or its exit layer still holds, playing or paused.
+function countListAnimations(page) {
+    return page.evaluate(() => document.querySelector('#sources-plus-root').shadowRoot.getAnimations()
+        .filter((animation) => !(animation instanceof window.CSSTransition)
+            && animation.effect.target.closest('#sources-list, .sp-list-exit-layer')).length);
+}
+
+async function holdListAnimations(page, time) {
+    return page.evaluate((currentTime) => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        window.held = root.getAnimations().filter(({ effect }) => (
+            effect.target.closest('#sources-list, .sp-list-exit-layer')
+        ));
+        window.held.forEach((animation) => {
+            animation.pause();
+            animation.currentTime = currentTime;
+        });
+        return window.held.length;
+    }, time);
+}
+
+async function readHandle(page, index) {
+    return page.evaluate((rowIndex) => {
+        const row = document.querySelector('#sources-plus-root').shadowRoot
+            .querySelectorAll('#sources-list .source-item')[rowIndex];
+        const handle = row.querySelector('.sp-drag-handle').getBoundingClientRect();
+        return {
+            key: row.dataset.sourceKey,
+            x: handle.left + handle.width / 2,
+            y: handle.top + handle.height / 2,
+            grip: handle.top + handle.height / 2 - row.getBoundingClientRect().top
+        };
+    }, index);
+}
+
+test('undo while a row is held settles at once and the row lands under the pointer', async () => {
+    const page = await openNotebook(9, 'undo-drag');
+    await addFolder(page, 'Alpha');
+    const second = await addFolder(page, 'Beta');
+    await page.evaluate(() => window.settle());
+    await page.evaluate((id) => window.actAndRead(`.group-container[data-group-id="${id}"] .sp-delete-button`), second);
+    await page.evaluate(() => window.settle());
+
+    const held = await readHandle(page, 4);
+    await page.mouse.move(held.x, held.y);
+    await page.mouse.down();
+    await page.mouse.move(held.x, held.y + 10, { steps: 2 });
+    await page.mouse.move(held.x, held.y - 20, { steps: 4 });
+    await expect(page.locator('#sources-list')).toHaveClass(/sp-drag-active/);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.locator(`.group-container[data-group-id="${second}"]`)).toHaveCount(1);
+    expect(await countListAnimations(page)).toBe(0);
+    // Keep the mouse moving while the rows would still be sliding.
+    for (let index = 0; index < 14; index += 1) {
+        await page.mouse.move(held.x, held.y - 20 + (index % 2 ? 18 : -18), { steps: 2 });
+        await page.waitForTimeout(30);
+    }
+    await page.mouse.move(held.x, held.y - 20);
+    await page.waitForTimeout(500);
+    const next = await page.evaluate(({ key, y }) => {
+        const rows = Array.from(document.querySelector('#sources-plus-root').shadowRoot
+            .querySelectorAll('#sources-list .source-item'))
+            .filter((row) => row.dataset.sourceKey !== key);
+        return rows.find((row) => {
+            const rect = row.getBoundingClientRect();
+            return (rect.top + rect.bottom) / 2 > y;
+        }).dataset.sourceKey;
+    }, { key: held.key, y: held.y - 20 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    const order = await readOrder(page);
+    expect(order[order.indexOf(held.key) + 1]).toBe(next);
+    await page.close();
+});
+
+test('a row grabbed while it still slides stays under the pointer', async () => {
+    const page = await openNotebook(8, 'grab-sliding');
+    const folder = await addFolder(page, 'Alpha');
+    await page.evaluate(() => window.settle());
+    await page.evaluate((id) => window.actAndRead(`.group-container[data-group-id="${id}"] .sp-delete-button`), folder);
+    expect(await holdListAnimations(page, 80)).toBeGreaterThan(0);
+
+    const held = await readHandle(page, 2);
+    await page.mouse.move(held.x, held.y);
+    await page.mouse.down();
+    await page.mouse.move(held.x, held.y + 8);
+    await page.mouse.move(held.x, held.y + 60, { steps: 4 });
+    const ghost = page.locator('.sp-drag-pointer-ghost');
+    await expect(ghost).toHaveCount(1);
+    const top = await ghost.evaluate((element) => element.getBoundingClientRect().top);
+    expect(Math.abs(held.y + 60 - top - held.grip)).toBeLessThan(1.5);
+    expect(await countListAnimations(page)).toBe(0);
+    await expect(page.locator('.sp-list-exit-layer')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await page.close();
+});
+
+test('leaving the notebook ends the list motion that is still playing', async () => {
+    const page = await openNotebook(8, 'leave');
+    const folder = await addFolder(page, 'Alpha');
+    await page.evaluate(() => window.settle());
+    await page.evaluate((id) => window.actAndRead(`.group-container[data-group-id="${id}"] .sp-delete-button`), folder);
+    expect(await holdListAnimations(page, 40)).toBeGreaterThan(0);
+    await page.evaluate(() => window.__swapNotebook({
+        notebookId: 'motion-5-after-leave',
+        sources: Array.from({ length: 5 }, (_, index) => ({ id: `n-${index}`, token: `n-${index}`, title: `Next ${index}` }))
+    }));
+    await expect(page.locator('#sources-list .source-item')).toHaveCount(5);
+    expect(await page.evaluate(() => window.held.filter(({ playState }) => playState !== 'idle').length)).toBe(0);
+    await page.close();
+});
+
+test('closing a dialog or deleting a row leaves focus where the user has put it', async () => {
+    const page = await openNotebook(8, 'focus-kept');
+    const first = await addFolder(page, 'Alpha');
+    const second = await addFolder(page, 'Beta');
+    await page.locator('#sp-settings-btn').click();
+    await expect(page.locator('#sp-settings-modal')).toHaveClass(/visible/);
+    await page.evaluate(() => window.settle());
+    const focus = await page.evaluate(([one, two]) => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        const elsewhere = root.querySelector('#sp-new-group-btn');
+        const remove = (id) => root.querySelector(`.group-container[data-group-id="${id}"] .sp-delete-button`).click();
+        elsewhere.focus();
+        root.querySelector('#sp-settings-modal .sp-modal-cancel').click();
+        const afterDialog = root.activeElement?.id;
+        elsewhere.focus();
+        remove(one);
+        const afterDelete = root.activeElement?.id;
+        // The user may also be typing in the page's own field.
+        const field = document.body.appendChild(document.createElement('input'));
+        field.focus();
+        remove(two);
+        return { afterDialog, afterDelete, inPage: document.activeElement === field };
+    }, [first, second]);
+    expect(focus).toEqual({ afterDialog: 'sp-new-group-btn', afterDelete: 'sp-new-group-btn', inPage: true });
+    await page.close();
+});

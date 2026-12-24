@@ -7091,6 +7091,18 @@
         attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'data-testid']
     });
 
+    // The host page can change theme without touching <body>. Copy its color only;
+    // the full panel check would feed itself through the resize observer.
+    const refreshSurfaceColor = () => { applySourcePanelSurfaceColor(); };
+    const handleHostTransitionEnd = (event) => {
+        if (event.propertyName === 'background-color') refreshSurfaceColor();
+    };
+    const rootThemeObserver = new MutationObserver(refreshSurfaceColor);
+    rootThemeObserver.observe(document.documentElement, { attributes: true });
+    const darkSchemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+    darkSchemeQuery?.addEventListener?.('change', refreshSurfaceColor);
+    document.addEventListener('transitionend', handleHostTransitionEnd);
+
     function destroyContentInstance() {
         if (contentInstance.destroyed) return;
         contentInstance.destroyed = true;
@@ -7137,6 +7149,9 @@
             panelLifecycleObserver.disconnect();
             panelLifecycleObserver = null;
         }
+        rootThemeObserver.disconnect();
+        darkSchemeQuery?.removeEventListener?.('change', refreshSurfaceColor);
+        document.removeEventListener('transitionend', handleHostTransitionEnd);
         unbindNativeDocumentListeners();
         if (globalThis[CONTENT_INSTANCE_KEY] === contentInstance) {
             delete globalThis[CONTENT_INSTANCE_KEY];

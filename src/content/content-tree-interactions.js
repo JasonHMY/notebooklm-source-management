@@ -438,7 +438,9 @@
             runtime.activeDragGhost = ghost;
             pointerGhostOrigin = {
                 top: rect.top,
-                clientY: pointer.clientY,
+                // A row caught while still sliding now sits at its final place, away
+                // from the pointer. Keep the point that was grabbed under it.
+                clientY: Number.isFinite(pointer.gripY) ? rect.top + pointer.gripY : pointer.clientY,
                 key: origin.dataset?.sourceKey || origin.dataset?.groupId,
                 type: origin.dataset?.sourceKey ? 'source' : 'group'
             };
