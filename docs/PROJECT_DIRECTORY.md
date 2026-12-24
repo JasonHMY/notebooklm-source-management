@@ -131,6 +131,8 @@ GeminiNotebook-Source-Management
 │   │   │   └── toast 参数归一、保存状态文案 key 和 DOM 清空 helper
 │   │   ├── content-diagnostics.js
 │   │   │   └── diagnostics JSON 序列化、Error/unhandled rejection 脱敏摘要 helper
+│   │   ├── content-list-motion.js
+│   │   │   └── 列表增删、筛选、撤销时可见行的让位和淡入淡出；只在调用方 request 过的那次 render 生效，拖动开始或面板关闭时立即到位
 │   │   ├── content-drag-multi.js
 │   │   │   └── 多源拖拽 presentation helper：selection 解析、单元素 ghost、带实际滚动 callback 的 auto-scroll RAF controller；不拥有树 mutation
 │   │   ├── content-drag-motion.js
@@ -181,6 +183,8 @@ GeminiNotebook-Source-Management
 │   │   │   └── 手柄限制、跟手与浏览器逐帧 spring 位移采样/截图、preview 不落盘、落下归位、Classic 兼容及键盘焦点/播报/刷新
 │   │   ├── reflow-stable.smoke.spec.js
 │   │   │   └── 转正验收：真实鼠标从手柄触发 pointer 会话，核对文件夹间落点、Undo/Redo、独立 storage 读回、非连续多选和窄面板取消
+│   │   ├── motion.smoke.spec.js
+│   │   │   └── 动效首帧、末帧、焦点、残层和减弱动态
 │   │   ├── manager-performance.smoke.spec.js
 │   │   │   └── opt-in 100/500/1000/5000 来源 manager 基准；5 次 warm-up + 20 次测量，临时 content-script 隔离世界按样本记录初始渲染、搜索、Quick View、Tag filter、批量选择、同步输入、DOM mutation、query 与 layout read 的 p50/p95，并在每个样本结束还原原型
 │   │   └── 其他 Playwright 真实扩展上下文 smoke，默认 headless
@@ -335,6 +339,7 @@ manifest.json
     ├── src/content/content-modal-settings.js
     ├── src/content/content-modals.js
     ├── src/content/content-search-semantics.js
+    ├── src/content/content-list-motion.js
     ├── src/content/content-render.js
     ├── src/content/content-view-state.js
     ├── src/content/content-native-checkbox-sync.js
@@ -452,6 +457,7 @@ manifest.json
 │   │   ├── src/content/content-source-sync.js
 │   │   ├── src/content/content-state-reconcile.js
 │   │   ├── src/content/content-state-apply.js
+│   │   ├── src/content/content-list-motion.js
 │   │   ├── src/content/content-drag-multi.js
 │   │   ├── src/content/content-drag-motion.js
 │   │   ├── src/content/content-drag-pointer.js
@@ -467,6 +473,7 @@ manifest.json
 │   └── 测试
 │       ├── tests/content/content-tree-placement.test.js
 │       ├── tests/content/content-tree.test.js
+│       ├── tests/content/content-list-motion.test.js
 │       ├── tests/content/content-drag-multi.test.js
 │       ├── tests/content/content-drag-motion.test.js
 │       ├── tests/content/content-drag-pointer.test.js
@@ -478,6 +485,7 @@ manifest.json
 │       ├── tests/locales.test.js
 │       ├── tests/smoke/drag-reflow-layout.smoke.spec.js
 │       ├── tests/smoke/reflow-stable.smoke.spec.js
+│       ├── tests/smoke/motion.smoke.spec.js
 │       └── tests/smoke/drag-performance.smoke.spec.js（仅 `npm run benchmark:drag` opt-in）
 ├── 标签系统
 │   ├── 负责

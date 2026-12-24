@@ -942,16 +942,6 @@
                 opacity: 1;
             }
 
-            @keyframes sp-list-item-enter {
-                0% {
-                    opacity: 0;
-                    transform: scale(0.985);
-                }
-                100% {
-                    opacity: 1;
-                    transform: scale(1);
-                }
-            }
             .source-item, .group-header {
                 display: flex;
                 align-items: center;
@@ -984,12 +974,6 @@
                     box-shadow var(--sp-motion-base) var(--sp-ease-standard),
                     border-color var(--sp-motion-base) var(--sp-ease-standard),
                     transform var(--sp-motion-base) var(--sp-ease-standard);
-            }
-            .source-item.sp-list-item-enter,
-            .group-container.sp-list-item-enter {
-                animation: sp-list-item-enter var(--sp-motion-medium) var(--sp-ease-emphasized) backwards;
-                animation-delay: calc(var(--sp-list-item-index, 0) * 18ms);
-                transform-origin: left center;
             }
             .sp-spotlight-surface {
                 overflow: hidden;
@@ -1713,25 +1697,14 @@
                 overflow: hidden;
             }
             
-            /* Folder Entry Animation */
-            /* Match .group-container.sp-list-item-enter's (0,2,0) specificity and come later
-               in source order so a newly-created folder's pop wins the cascade instead of
-               being silently overridden into a no-op by the list-item-enter animation. */
-            .group-container.sp-folder-enter {
-                animation: sp-folder-pop var(--sp-motion-slow) var(--sp-ease-emphasized) forwards;
-                transform-origin: top center;
+            /* Rows that just left the list fade out here, above it and out of reach. */
+            .sp-list-exit-layer {
+                position: absolute;
+                z-index: 5;
+                overflow: hidden;
+                pointer-events: none;
             }
-            @keyframes sp-folder-pop {
-                0% {
-                    opacity: 0;
-                    transform: translateY(-10px) translateX(-5px) scale(0.95);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translateY(0) translateX(0) scale(1);
-                }
-            }
-            
+
             /* --- Move to Folder Modal & Overlay --- */
             @keyframes sp-modal-enter {
                 0% {
@@ -3751,9 +3724,6 @@
                 }
 
                 .loading-source .title-container,
-                .sp-folder-enter,
-                .source-item.sp-list-item-enter,
-                .group-container.sp-list-item-enter,
                 .sp-source-actions-menu,
                 .sp-source-actions-menu-item,
                 .sp-folder-option,

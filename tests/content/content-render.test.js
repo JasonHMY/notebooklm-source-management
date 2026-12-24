@@ -943,7 +943,6 @@ describe('manager shell structure', () => {
 
         const sourceActionsMenu = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-source-actions-menu {');
         const sourceActionsMenuItem = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-source-actions-menu-item {');
-        const listItemEnter = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item.sp-list-item-enter,');
         const selectedSource = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item.selected-for-batch {');
         const batchActionBar = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-batch-action-bar {');
 
@@ -952,31 +951,14 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-menu-item-enter');
         expect(sourceActionsMenuItem).toContain('animation: sp-menu-item-enter var(--sp-motion-fast) var(--sp-ease-emphasized) backwards;');
         expect(sourceActionsMenuItem).toContain('animation-delay: calc(var(--sp-menu-item-index, 0) * 24ms);');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-list-item-enter');
-        expect(listItemEnter).toContain('animation: sp-list-item-enter var(--sp-motion-medium) var(--sp-ease-emphasized) backwards;');
-        expect(listItemEnter).toContain('animation-delay: calc(var(--sp-list-item-index, 0) * 18ms);');
+        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('sp-list-item-enter');
+        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('sp-folder-pop');
         expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('@keyframes sp-batch-selected-pop');
         expect(selectedSource).not.toContain('animation:');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-batch-bar-enter');
         expect(selectedSource).toContain('transition:');
         expect(batchActionBar).toContain('animation: sp-batch-bar-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;');
         expect(batchActionBar).toContain('transition:');
-    });
-
-    it('scopes the newly-created folder pop so it can win the cascade over list-item-enter', () => {
-        jest.resetModules();
-        require('../../src/content/content-style-text.js');
-        const css = global.NSM_CONTENT_STYLE_TEXT;
-
-        // A new folder gets BOTH `sp-list-item-enter` and `sp-folder-enter` on a
-        // `.group-container`. The pop rule must match the same `.group-container.X`
-        // specificity (and come later) as `.group-container.sp-list-item-enter`, or the
-        // list-item-enter animation overrides it and `sp-folder-pop` never plays.
-        const block = extractCssBlock(css, '.group-container.sp-folder-enter {');
-        expect(block).toContain('animation: sp-folder-pop');
-        expect(css).toContain('@keyframes sp-folder-pop');
-        // The bare low-specificity selector that lost the cascade must be gone.
-        expect(css).not.toMatch(/\n\s*\.sp-folder-enter\s*\{/);
     });
 
     it('defines modal option stagger motion and reduced-motion fallbacks', () => {
@@ -987,8 +969,6 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-modal-item-enter');
         expect(modalItemEnter).toContain('animation: sp-modal-item-enter var(--sp-motion-medium) var(--sp-ease-emphasized) backwards;');
         expect(modalItemEnter).toContain('animation-delay: calc(var(--sp-modal-item-index, 0) * 24ms);');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.source-item.sp-list-item-enter,');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.group-container.sp-list-item-enter,');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-tag-manage-item,');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.source-item.selected-for-batch,');
     });
@@ -2789,18 +2769,16 @@ describe('batch count and source menu motion rendering', () => {
         const treeOrderButtons = findRenderTestNodesByClass(listContainer, 'sp-tree-order-button');
         const glareButtons = findRenderTestNodesByClass(listContainer, 'sp-glare-hover');
         expect(groups.map((group) => [group.dataset.groupId, group.attrs.style])).toEqual([
-            ['root', '--sp-tree-indent:0px;--sp-list-item-index:0;'],
-            ['child', '--sp-tree-indent:12px;--sp-list-item-index:2;']
+            ['root', '--sp-tree-indent:0px;'],
+            ['child', '--sp-tree-indent:12px;']
         ]);
         expect(groups.map((group) => [group.dataset.groupId, group.dataset.treeDepth])).toEqual([
             ['root', '0'],
             ['child', '1']
         ]);
-        expect(sources.map((source) => [source.dataset.sourceKey, source.attrs.style])).toEqual([
-            ['source-1', '--sp-list-item-index:1;'],
-            ['source-2', '--sp-list-item-index:3;'],
-            ['loose', '--sp-list-item-index:4;']
-        ]);
+        expect(sources.map((source) => source.dataset.sourceKey)).toEqual(['source-1', 'source-2', 'loose']);
+        // Rows are recycled while scrolling, so nothing may start on mount.
+        expect(sources.every((source) => source.attrs.style === undefined)).toBe(true);
         expect(sources.every((source) => source.className.includes('sp-spotlight-surface'))).toBe(true);
         expect(groupHeaders.every((header) => header.className.includes('sp-spotlight-surface'))).toBe(true);
         expect(sourceActionButtons.every((button) => button.className.includes('sp-glare-hover'))).toBe(true);
@@ -2900,41 +2878,6 @@ describe('batch count and source menu motion rendering', () => {
         expect(createDirectionalTargetResolver).toHaveBeenCalledTimes(1);
         expect(resolveDirectionalTargetForRender).toHaveBeenCalledTimes(8);
         expect(glareButtons.length).toBeGreaterThan(sourceActionButtons.length);
-
-        listContainer.childNodes = [];
-        listContainer.children = [];
-        const longSourcesByKey = new Map();
-        const longUngrouped = Array.from({ length: 12 }, (_, index) => {
-            const key = `source-${index}`;
-            longSourcesByKey.set(key, { key, title: key, enabled: true });
-            return key;
-        });
-        const longRenderModule = createContentRender({
-            el: createRenderTestElement,
-            getDocument: () => ({
-                createDocumentFragment: createRenderTestFragment,
-                createElement: (tag) => createRenderTestElement(tag)
-            }),
-            getShadowRoot: () => ({
-                querySelector: jest.fn((selector) => (selector === '#sources-list' ? listContainer : null)),
-                getElementById: jest.fn((id) => (id === 'sources-list' ? listContainer : null)),
-                appendChild: jest.fn()
-            }),
-            getState: () => ({
-                root: [],
-                ungrouped: longUngrouped,
-                isBatchMode: false,
-                activeTagId: null
-            }),
-            getSourcesByKey: () => longSourcesByKey,
-            getMessage: (key) => key
-        });
-
-        longRenderModule.render();
-
-        const longSources = findRenderTestNodesByClass(listContainer, 'source-item');
-        expect(longSources[10].attrs.style).toBe('--sp-list-item-index:10;');
-        expect(longSources[11].attrs.style).toBe('--sp-list-item-index:10;');
     });
 
     it('caps visual indentation at eight levels while retaining the full tree depth', () => {

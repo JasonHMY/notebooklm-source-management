@@ -320,6 +320,8 @@
                 return true;
             };
 
+        const listMotion = deps.listMotion || { request: () => {}, finish: () => {} };
+
         const dragMulti = (typeof deps.dragMulti === 'object' && deps.dragMulti)
             ? deps.dragMulti
             : (typeof runtime.dragMulti === 'object' && runtime.dragMulti
@@ -365,7 +367,7 @@
                 node.removeAttribute?.('data-source-key');
                 node.removeAttribute?.('data-group-id');
                 node.removeAttribute?.('aria-describedby');
-                node.classList?.remove('sp-list-item-enter', 'sp-folder-enter', 'sp-drop-shift');
+                node.classList?.remove('sp-drop-shift');
                 if (node.style) node.style.animation = 'none';
                 if (node.classList?.contains('source-item') || node.classList?.contains('group-header')) {
                     // Entrance/fold opacity is a transient state, not part of
@@ -508,7 +510,6 @@
             const measurements = rows.map((row) => ({ row, key: getTypedDragRowKey(row), rect: row.getBoundingClientRect() }));
             const deltas = new Map();
             for (const { row, key, rect } of measurements) {
-                row.classList.remove('sp-list-item-enter', 'sp-folder-enter');
                 const before = preRects?.get(key);
                 deltas.set(row, typeof before === 'number' && !landed.has(key) ? before - rect.top : 0);
             }
@@ -2380,6 +2381,7 @@
             if (!result?.ok || !result.changed) return false;
 
             rebuildPlacementParentMap();
+            listMotion.request('standard');
             render();
             const shadowRoot = getShadowRoot();
             const groupContainer = shadowRoot?.querySelector?.(
@@ -4063,6 +4065,8 @@
         }
 
         function beginDrag(e) {
+            // Drag geometry needs rows at their final place.
+            listMotion.finish();
             cancelDeferredDragFold();
             teardownDragGeometryLifecycle();
             _cancelPendingDragOver();
@@ -6395,26 +6399,6 @@
             const rootElement = getSourceListContainer();
             if (!rootElement || typeof rootElement.querySelector !== 'function') return;
             const setTimeoutFn = getSetTimeout();
-
-            // Suppress `.sp-list-item-enter` on the just-rendered list. That class triggers
-            // a staggered (index * 18ms delay) opacity 0→1 + scale(0.985)→1 entrance
-            // animation per row — fine for first list mount, but render() reapplies it to
-            // EVERY row after drop's patchNode rewrites their class attribute, producing a
-            // visible "all sources shimmer slightly" effect that reads as a flash. Drop is
-            // a reorder (no genuinely-new rows), so silencing this animation is correct:
-            // the dragged element's fly-in / scaleY landing carries the only motion the
-            // user needs to see. Done synchronously before paint so the animation never
-            // actually starts.
-            if (typeof rootElement.querySelectorAll === 'function') {
-                const _enterEls = rootElement.querySelectorAll('.sp-list-item-enter');
-                if (_enterEls && typeof _enterEls.forEach === 'function') {
-                    _enterEls.forEach((node) => {
-                        if (node && node.classList && typeof node.classList.remove === 'function') {
-                            node.classList.remove('sp-list-item-enter');
-                        }
-                    });
-                }
-            }
 
             // Suppress the `.source-item` / `.group-header` base CSS transition on transform
             // (`transform var(--sp-motion-base) var(--sp-ease-standard)` = 180ms) for EVERY

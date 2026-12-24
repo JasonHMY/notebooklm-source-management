@@ -337,7 +337,6 @@ Use `emphasized` for:
 - Reveal/hide
 - Toast motion
 - Modal motion
-- List entry animation
 
 Use `press` for:
 
@@ -349,7 +348,7 @@ Current duration tokens:
 
 - `120ms`: quick press and icon feedback
 - `180ms`: base hover, border, background, and opacity feedback
-- `240ms`: medium reveal, list entry, and checkbox feedback
+- `240ms`: medium reveal and checkbox feedback
 - `320ms`: slower modal, shell, and route-level transitions
 
 Rules:
@@ -358,6 +357,12 @@ Rules:
 - Use `standard` for most state changes, `emphasized` for reveal/entry, and `press` for tactile scale.
 - Avoid raw `ease-in-out` or ad hoc cubic curves.
 - `linear` is allowed for true continuous indicators such as spinners and progress loops.
+
+List motion (`content-list-motion.js`):
+
+- Rows never animate on mount. A render animates the list only when the caller asked for it with `listMotion.request('standard' | 'quick')` right before that render; scrolling, search typing, background sync, and drag landings never ask.
+- Only rows on screen are measured, matched by source key or group id. Rows visible before and after move from their old place on a critically damped spring that keeps position and speed when interrupted. New rows fade in with the move.
+- `standard` is for adding, deleting, and undoing; `quick` is for filters. With reduced motion rows do not move, and new rows only fade (150ms).
 
 ### 5.8 Z-index layers
 

@@ -78,6 +78,7 @@
     const createContentPersistence = globalThis.NSM_CREATE_CONTENT_PERSISTENCE;
     const createContentModals = globalThis.NSM_CREATE_CONTENT_MODALS;
     const createContentSearchSemantics = globalThis.NSM_CREATE_CONTENT_SEARCH_SEMANTICS;
+    const createContentListMotion = globalThis.NSM_CREATE_CONTENT_LIST_MOTION;
     const createContentRender = globalThis.NSM_CREATE_CONTENT_RENDER;
     const createContentViewState = globalThis.NSM_CREATE_CONTENT_VIEW_STATE;
     const createContentTreeInteractions = globalThis.NSM_CREATE_CONTENT_TREE_INTERACTIONS;
@@ -112,6 +113,7 @@
         typeof createContentPersistence !== 'function' ||
         typeof createContentModals !== 'function' ||
         typeof createContentSearchSemantics !== 'function' ||
+        typeof createContentListMotion !== 'function' ||
         typeof createContentRender !== 'function' ||
         typeof createContentViewState !== 'function' ||
         typeof createContentTreeInteractions !== 'function' ||
@@ -195,6 +197,7 @@
     let extensionEnabledUpdateGeneration = 0;
     let focusHighlightTimeout = null;
     let pendingStorageUpgrade = false;
+    const listMotion = createContentListMotion();
     let activeRouteRecoveryToken = 0;
     let routeRecoveryTimeout = null;
     let activeManagerInstanceToken = 0;
@@ -1346,6 +1349,7 @@
     }
 
     const renderModule = createContentRender({
+        listMotion,
         searchSemantics: searchSemanticsModule,
         getDocument: () => document,
         getShadowRoot: () => shadowRoot,
@@ -1751,6 +1755,7 @@
     }
 
     const treeInteractionsModule = createContentTreeInteractions({
+        listMotion,
         runtime: runtimeContext,
         treePlacement: _treePlacementModule,
         getState: () => state,
@@ -6422,6 +6427,7 @@
         ) {
             treeInteractionsModule.teardownDragInteractions();
         }
+        listMotion.finish();
         const savePromise = Promise.resolve(flushPendingStateSave());
         if (preserveReattach) {
             pendingPanelReattachState = capturePendingPanelReattachState();

@@ -182,9 +182,13 @@
             ? deps.retryNativeSelectionSync
             : async () => ({ ok: false, reason: 'retry_unavailable' });
 
+        const listMotion = deps.listMotion || {
+            capture: () => null,
+            commit: () => {}
+        };
+
         const BATCH_COUNT_MARKER = '__COUNT__';
         const COUNT_UP_DURATION_MS = 320;
-        const MOTION_STAGGER_MAX_INDEX = 10;
         const DEFAULT_SOURCE_WINDOW_THRESHOLD = 240;
         const DEFAULT_SOURCE_WINDOW_OVERSCAN = 20;
         const DEFAULT_SOURCE_WINDOW_ROW_HEIGHT = 44;
@@ -667,11 +671,6 @@
             if (!Array.isArray(value)) return [...QUICK_VIEW_BUTTON_KINDS];
             const requestedKinds = new Set(value.map((kind) => String(kind || '').trim().toLowerCase()));
             return QUICK_VIEW_BUTTON_KINDS.filter((kind) => requestedKinds.has(kind));
-        }
-
-        function getCappedMotionIndex(index) {
-            const normalizedIndex = Number.isFinite(index) ? Math.max(0, index) : 0;
-            return Math.min(normalizedIndex, MOTION_STAGGER_MAX_INDEX);
         }
 
         function setElementStyleProperty(element, name, value) {
@@ -1768,6 +1767,7 @@
             if (!shadowRoot) return;
             const listContainer = shadowRoot.querySelector('#sources-list');
             if (!listContainer) return;
+            const listBefore = listMotion.capture(listContainer);
             const container = shadowRoot.querySelector('.sp-container');
             sourceRenderGeneration += 1;
 
@@ -2170,13 +2170,6 @@
             lastVisibleLogicalSourceKeys = visibleSourceKeysForWindow.slice();
             let materializedSourceCount = 0;
             let renderedGroupDragCount = 0;
-            let listMotionIndex = 0;
-
-            const getNextListMotionStyle = () => {
-                const motionIndex = getCappedMotionIndex(listMotionIndex);
-                listMotionIndex += 1;
-                return `--sp-list-item-index:${motionIndex};`;
-            };
 
             const joinAccessibleTreePath = (parentPath, ownTitle) => (
                 parentPath ? `${parentPath} / ${ownTitle}` : ownTitle
@@ -2260,13 +2253,12 @@
                 let titleAttr = false;
                 if (isFailed) titleAttr = getMessage('ui_source_import_failed');
                 if (isLoading) titleAttr = getMessage('ui_source_parsing');
-                const motionStyle = getNextListMotionStyle();
                 const sourceTitle = source.title || getMessage('ui_source_untitled');
                 const sourcePath = joinAccessibleTreePath(parentPath, sourceTitle);
                 const sourceDragInstructionsId = `sp-drag-source-instructions-${materializedSourceCount}`;
 
                 return el('div', {
-                    className: 'source-item sp-list-item-enter sp-spotlight-surface' + extraClasses,
+                    className: 'source-item sp-spotlight-surface' + extraClasses,
                     role: 'listitem',
                     'aria-label': sourcePath,
                     'aria-posinset': sourceWindowOrdinal >= 0
@@ -2282,7 +2274,6 @@
                             ? String(sourceWindowOrdinal)
                             : ''
                     },
-                    style: motionStyle,
                     title: titleAttr
                 }, [
                     el('button', {
@@ -2471,7 +2462,6 @@
                 group,
                 level,
                 childrenElements,
-                motionStyle,
                 groupPath,
                 hasLogicalChildren = childrenElements.length > 0
             ) => {
@@ -2526,14 +2516,14 @@
                 }
 
                 const groupEl = el('div', {
-                    className: 'group-container sp-list-item-enter' + (isGated ? ' gated' : '') + (group.isNewlyCreated ? ' sp-folder-enter' : ''),
+                    className: 'group-container' + (isGated ? ' gated' : ''),
                     role: 'listitem',
                     'aria-label': groupPath,
                     dataset: {
                         groupId: group.id,
                         treeDepth: String(level)
                     },
-                    style: `--sp-tree-indent:${Math.min(level, MAX_VISIBLE_TREE_INDENT_LEVEL) * TREE_INDENT_STEP_PX}px;${motionStyle}`
+                    style: `--sp-tree-indent:${Math.min(level, MAX_VISIBLE_TREE_INDENT_LEVEL) * TREE_INDENT_STEP_PX}px;`
                 }, [
                     el('div', { className: 'group-header sp-spotlight-surface', draggable: 'false', dataset: { dragType: 'group', groupId: group.id } }, [
                         el('button', {
@@ -2662,7 +2652,6 @@
                             task.frame.group,
                             task.frame.level,
                             task.frame.childrenElements,
-                            task.frame.motionStyle,
                             task.frame.groupPath,
                             task.frame.hasLogicalChildren
                         );
@@ -2699,7 +2688,6 @@
                         group,
                         level: task.level,
                         childrenElements: [],
-                        motionStyle: getNextListMotionStyle(),
                         groupPath,
                         hasLogicalChildren: false,
                         parentFrame: task.parentFrame
@@ -3065,6 +3053,8 @@
             if (typeof deps.onAfterRender === 'function') {
                 try { deps.onAfterRender(); } catch (_) { /* ignore hook errors */ }
             }
+            // After the hook: a new folder's name field changes the header height.
+            listMotion.commit(listContainer, listBefore);
         }
 
         function scheduleRender(options = {}) {
