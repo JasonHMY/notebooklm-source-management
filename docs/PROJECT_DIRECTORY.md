@@ -133,6 +133,8 @@ GeminiNotebook-Source-Management
 │   │   │   └── diagnostics JSON 序列化、Error/unhandled rejection 脱敏摘要 helper
 │   │   ├── content-list-motion.js
 │   │   │   └── 列表增删、筛选、撤销时可见行的让位和淡入淡出；只在调用方 request 过的那次 render 生效，拖动开始或面板关闭时立即到位
+│   │   ├── content-surface-motion.js
+│   │   │   └── 弹窗、遮罩、来源菜单退场：立刻不可操作，播完再移除；退场中途重开时从当前样子接上，旧回调作废
 │   │   ├── content-drag-multi.js
 │   │   │   └── 多源拖拽 presentation helper：selection 解析、单元素 ghost、带实际滚动 callback 的 auto-scroll RAF controller；不拥有树 mutation
 │   │   ├── content-drag-motion.js
@@ -340,6 +342,7 @@ manifest.json
     ├── src/content/content-modals.js
     ├── src/content/content-search-semantics.js
     ├── src/content/content-list-motion.js
+    ├── src/content/content-surface-motion.js
     ├── src/content/content-render.js
     ├── src/content/content-view-state.js
     ├── src/content/content-native-checkbox-sync.js
@@ -576,6 +579,7 @@ manifest.json
 │   ├── 先看
 │   │   ├── src/content/content-modals.js
 │   │   ├── src/content/content-modal-focus.js
+│   │   ├── src/content/content-surface-motion.js
 │   │   ├── src/content/content-modal-welcome.js
 │   │   ├── src/content/content-modal-whats-new.js
 │   │   ├── src/content/content-modal-settings.js
@@ -593,6 +597,7 @@ manifest.json
 │   └── 测试
 │       ├── tests/content/content-modals-tags.test.js
 │       ├── tests/content/content-modal-focus.test.js
+│       ├── tests/content/content-surface-motion.test.js
 │       ├── tests/content/content-modal-move.test.js
 │       ├── tests/content/content-modal-tag-filter.test.js
 │       ├── tests/content/content-native-label-import-controller.test.js

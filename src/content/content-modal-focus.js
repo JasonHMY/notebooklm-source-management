@@ -167,10 +167,11 @@
             return restoreTarget || null;
         }
 
-        function restoreModalFocus(modalId) {
+        function restoreModalFocus(modalId, { focus = true } = {}) {
             const restoreTarget = modalFocusRestoreTargets.get(modalId);
             modalFocusRestoreTargets.delete(modalId);
             if (
+                focus &&
                 restoreTarget &&
                 restoreTarget.isConnected !== false &&
                 typeof restoreTarget.focus === 'function'

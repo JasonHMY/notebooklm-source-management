@@ -79,6 +79,7 @@
     const createContentModals = globalThis.NSM_CREATE_CONTENT_MODALS;
     const createContentSearchSemantics = globalThis.NSM_CREATE_CONTENT_SEARCH_SEMANTICS;
     const createContentListMotion = globalThis.NSM_CREATE_CONTENT_LIST_MOTION;
+    const createContentSurfaceMotion = globalThis.NSM_CREATE_CONTENT_SURFACE_MOTION;
     const createContentRender = globalThis.NSM_CREATE_CONTENT_RENDER;
     const createContentViewState = globalThis.NSM_CREATE_CONTENT_VIEW_STATE;
     const createContentTreeInteractions = globalThis.NSM_CREATE_CONTENT_TREE_INTERACTIONS;
@@ -114,6 +115,7 @@
         typeof createContentModals !== 'function' ||
         typeof createContentSearchSemantics !== 'function' ||
         typeof createContentListMotion !== 'function' ||
+        typeof createContentSurfaceMotion !== 'function' ||
         typeof createContentRender !== 'function' ||
         typeof createContentViewState !== 'function' ||
         typeof createContentTreeInteractions !== 'function' ||
@@ -198,6 +200,7 @@
     let focusHighlightTimeout = null;
     let pendingStorageUpgrade = false;
     const listMotion = createContentListMotion();
+    const surfaceMotion = createContentSurfaceMotion();
     let activeRouteRecoveryToken = 0;
     let routeRecoveryTimeout = null;
     let activeManagerInstanceToken = 0;
@@ -861,6 +864,7 @@
     } = viewStateModule;
 
     const modalsModule = createContentModals({
+        surfaceMotion,
         getDocument: () => document,
         getWindow: () => window,
         getShadowRoot: () => shadowRoot,
@@ -1345,6 +1349,7 @@
 
     const renderModule = createContentRender({
         listMotion,
+        surfaceMotion,
         searchSemantics: searchSemanticsModule,
         getDocument: () => document,
         getShadowRoot: () => shadowRoot,

@@ -561,7 +561,13 @@
                 }
             }
 
-            return { top, left, placement };
+            return {
+                top,
+                left,
+                placement,
+                originX: triggerRect.left + (triggerRect.width / 2) - left,
+                originY: triggerRect.top + (triggerRect.height / 2) - top
+            };
         }
 
         function getSourceActionSubmenuPosition(parentMenuPosition, parentItemIndex, submenuItemCount = 0) {
@@ -592,7 +598,13 @@
                 )
             );
 
-            return { top, left, horizontalPlacement };
+            return {
+                top,
+                left,
+                horizontalPlacement,
+                originX: horizontalPlacement === 'left' ? SOURCE_ACTION_MENU_WIDTH : 0,
+                originY: itemTop + (SOURCE_ACTION_MENU_ITEM_HEIGHT / 2) - top
+            };
         }
 
         function closeSourceActionMenu() {

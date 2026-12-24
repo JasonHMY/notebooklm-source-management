@@ -187,6 +187,12 @@
             commit: () => {}
         };
 
+        const surfaceMotion = deps.surfaceMotion || {
+            leave: () => {},
+            resume: () => null,
+            toStartStyle: () => ''
+        };
+
         const BATCH_COUNT_MARKER = '__COUNT__';
         const COUNT_UP_DURATION_MS = 320;
         const DEFAULT_SOURCE_WINDOW_THRESHOLD = 240;
@@ -1443,6 +1449,49 @@
             return layer;
         }
 
+        // Open menus and, for one reopened while it was still leaving, the look it resumes from.
+        const openMenuStartStyles = new Map();
+
+        function getSourceActionMenuStyle(menuKey, position) {
+            if (!openMenuStartStyles.has(menuKey)) {
+                openMenuStartStyles.set(menuKey, surfaceMotion.toStartStyle(surfaceMotion.resume(menuKey)?.[0]));
+            }
+            const origin = Number.isFinite(position.originX) && Number.isFinite(position.originY)
+                ? `--sp-menu-origin:${Math.round(position.originX)}px ${Math.round(position.originY)}px;`
+                : '';
+            return `top:${Math.round(position.top)}px;left:${Math.round(position.left)}px;${origin}${openMenuStartStyles.get(menuKey)}`;
+        }
+
+        function getSourceActionMenuExitLayer() {
+            const shadowRoot = getShadowRoot();
+            let layer = shadowRoot.getElementById('sp-source-actions-exit-layer');
+            if (!layer) {
+                layer = getDocument().createElement('div');
+                layer.id = 'sp-source-actions-exit-layer';
+                layer.className = 'sp-source-actions-layer';
+                shadowRoot.appendChild(layer);
+            }
+            return layer;
+        }
+
+        // Returns the source whose menu held the focus and is now gone.
+        function retireSourceActionMenus(layer, fragment) {
+            const nextKeys = new Set(Array.from(fragment.childNodes).map((menu) => menu.dataset?.menuKey));
+            let unfocusedSourceKey = null;
+            Array.from(layer.childNodes).forEach((menu) => {
+                const menuKey = menu.dataset?.menuKey;
+                if (!menuKey || nextKeys.has(menuKey) || typeof menu.getAnimations !== 'function') return;
+                if (menu.contains(getShadowRoot().activeElement)) {
+                    unfocusedSourceKey = menu.querySelector('.sp-source-actions-menu-item')?.dataset.sourceKey || null;
+                }
+                surfaceMotion.leave(menuKey, [menu], { host: getSourceActionMenuExitLayer() });
+            });
+            Array.from(openMenuStartStyles.keys()).forEach((menuKey) => {
+                if (!nextKeys.has(menuKey)) openMenuStartStyles.delete(menuKey);
+            });
+            return unfocusedSourceKey;
+        }
+
         function renderSourceActionMenuLayer() {
             const layer = getSourceActionMenuLayer();
             if (
@@ -1476,12 +1525,12 @@
             const activeMenuPosition = getSourceActionMenuPositionState() || menuPosition;
             if (sourceKey && source && activeMenuPosition && canOpenSourceActionMenu(source)) {
                 fragment.appendChild(el('div', {
-                    className: 'sp-source-actions-menu' + (activeMenuPosition.placement === 'top' ? ' is-top' : ''),
+                    className: 'sp-source-actions-menu',
                     role: 'menu',
-                    dataset: { menuKind: 'main' },
+                    dataset: { menuKind: 'main', menuKey: `menu:${sourceKey}` },
                     'aria-label': getMessage('ui_source_actions'),
-                    style: `top:${Math.round(activeMenuPosition.top)}px;left:${Math.round(activeMenuPosition.left)}px;`
-                }, menuItems.map((item, index) => (
+                    style: getSourceActionMenuStyle(`menu:${sourceKey}`, activeMenuPosition)
+                }, menuItems.map((item) => (
                     el('button', {
                         type: 'button',
                         className: 'sp-source-actions-menu-item' +
@@ -1490,7 +1539,6 @@
                         dataset: { sourceKey, action: item.action },
                         role: 'menuitem',
                         disabled: item.disabled ? true : null,
-                        style: `--sp-menu-item-index:${index};`,
                         title: item.label,
                         'aria-label': item.label,
                         'aria-disabled': item.disabled ? 'true' : null,
@@ -1519,10 +1567,10 @@
                         className: 'sp-source-actions-menu sp-source-actions-submenu' +
                             (submenuPosition.horizontalPlacement === 'left' ? ' is-left' : ''),
                         role: 'menu',
-                        dataset: { menuKind: 'submenu' },
+                        dataset: { menuKind: 'submenu', menuKey: `menu:${sourceKey}:${submenuAction}` },
                         'aria-label': submenuParent?.label || getMessage('ui_source_actions'),
-                        style: `top:${Math.round(submenuPosition.top)}px;left:${Math.round(submenuPosition.left)}px;`
-                    }, submenuItems.map((item, index) => (
+                        style: getSourceActionMenuStyle(`menu:${sourceKey}:${submenuAction}`, submenuPosition)
+                    }, submenuItems.map((item) => (
                         el('button', {
                             type: 'button',
                             className: 'sp-source-actions-menu-item',
@@ -1533,7 +1581,6 @@
                             },
                             role: 'menuitem',
                             disabled: item.disabled ? true : null,
-                            style: `--sp-menu-item-index:${index};`,
                             title: item.label,
                             'aria-label': item.label,
                             'aria-disabled': item.disabled ? 'true' : null
@@ -1547,8 +1594,12 @@
                 }
             }
 
+            const unfocusedSourceKey = retireSourceActionMenus(layer, fragment);
             patchChildren(layer, fragment);
             applyPendingSourceActionMenuFocus(sourceKey);
+            if (!sourceKey && unfocusedSourceKey) {
+                findSourceActionButton(unfocusedSourceKey)?.focus?.({ preventScroll: true });
+            }
         }
 
         function createSourceGlyphIcon(iconName, iconColorClass) {

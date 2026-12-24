@@ -90,6 +90,7 @@
         "src/content/content-modals.js",
         "src/content/content-search-semantics.js",
         "src/content/content-list-motion.js",
+        "src/content/content-surface-motion.js",
         "src/content/content-render.js",
         "src/content/content-view-state.js",
         "src/content/content-native-checkbox-sync.js",

@@ -348,7 +348,9 @@ Current duration tokens:
 - `120ms`: small state icons
 - `180ms`: border, background, and opacity changes that are not hover
 - `240ms`: medium reveal and checkbox feedback
-- `320ms`: slower modal, shell, and route-level transitions
+- `320ms`: slower shell and route-level transitions
+- `--sp-surface-in` `342ms` / `--sp-surface-out` `229ms` with `--sp-ease-spring`: a dialog, menu, or bar moving in / out
+- `--sp-fade-in` `134ms` / `--sp-fade-out` `90ms` with `--sp-ease-fade`: the opacity that goes with it
 
 Rules:
 
@@ -364,6 +366,13 @@ List motion (`content-list-motion.js`):
 - Removed rows fade out in `.sp-list-exit-layer`, which is inert, out of the accessibility tree, and carries no row keys. A row that comes back continues from the opacity it still had.
 - After a deletion, focus goes to the next row (or the previous one) unless the user has already focused something else.
 - `standard` is for adding, deleting, and undoing; `quick` is for filters. With reduced motion rows do not move, and new rows only fade (150ms).
+
+Surface motion (`content-surface-motion.js`):
+
+- Dialogs rise 16px into place and leave 8px downwards; source menus scale from `0.9` around the centre of the button (or parent item) that opened them and go back to it. Menu items do not stagger.
+- `leave()` makes the surface inert at once and removes it when its own animations have really ended, or immediately when there are none. Never remove a surface with a fixed timeout.
+- Reopening while the old one is still leaving calls `resume()`: the new surface starts from the look the old one had, and the old callback is void.
+- Focus returns to the opener when the exit starts, not when it ends, and only if it is still inside the closing surface.
 
 ### 5.8 Z-index layers
 

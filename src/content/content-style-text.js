@@ -116,6 +116,14 @@
                 --sp-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
                 --sp-ease-emphasized: cubic-bezier(0.2, 0.9, 0.25, 1);
                 --sp-ease-press: cubic-bezier(0.25, 1, 0.5, 1);
+                /* Surfaces: a critically damped spring moves, a short curve fades,
+                   and leaving takes two thirds of the way in. */
+                --sp-surface-in: 342ms;
+                --sp-surface-out: 229ms;
+                --sp-fade-in: 134ms;
+                --sp-fade-out: 90ms;
+                --sp-ease-fade: cubic-bezier(0.42, 0, 0.58, 1);
+                --sp-ease-spring: linear(0, 0.0194 2.5%, 0.0677 5%, 0.1331 7.5%, 0.2074 10%, 0.2849 12.5%, 0.3616 15%, 0.435 17.5%, 0.5036 20%, 0.5666 22.5%, 0.6235 25%, 0.6745 27.5%, 0.7198 30%, 0.7596 32.5%, 0.7944 35%, 0.8246 37.5%, 0.8508 40%, 0.8734 42.5%, 0.8928 45%, 0.9094 47.5%, 0.9236 50%, 0.9356 52.5%, 0.9458 55%, 0.9545 57.5%, 0.9619 60%, 0.968 62.5%, 0.9733 65%, 0.9776 67.5%, 0.9813 70%, 0.9844 72.5%, 0.987 75%, 0.9892 77.5%, 0.991 80%, 0.9925 82.5%, 0.9938 85%, 0.9948 87.5%, 0.9957 90%, 0.9964 92.5%, 0.9971 95%, 0.9976 97.5%, 1);
                 
                 /* Global Glassmorphism Variables */
                 --sp-glass-bg-body: rgba(255, 255, 255, 0.85);
@@ -1259,35 +1267,20 @@
                 pointer-events: none;
                 z-index: 10002;
             }
-            @keyframes sp-menu-surface-enter {
-                0% {
-                    opacity: 0;
-                    transform: translateY(-4px) scale(0.96);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translateY(0) scale(1);
-                }
+            /* --sp-from-* is set only when a surface is reversed halfway. */
+            @keyframes sp-surface-fade-in {
+                from { opacity: var(--sp-from-opacity, 0); }
             }
-            @keyframes sp-menu-surface-enter-top {
-                0% {
-                    opacity: 0;
-                    transform: translateY(4px) scale(0.96);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translateY(0) scale(1);
-                }
+            @keyframes sp-surface-fade-out {
+                from { opacity: var(--sp-from-opacity, 1); }
+                to { opacity: 0; }
             }
-            @keyframes sp-menu-item-enter {
-                0% {
-                    opacity: 0;
-                    transform: scale(0.96);
-                }
-                100% {
-                    opacity: 1;
-                    transform: scale(1);
-                }
+            @keyframes sp-menu-open {
+                from { transform: var(--sp-from-transform, scale(0.9)); }
+            }
+            @keyframes sp-menu-close {
+                from { transform: var(--sp-from-transform, none); }
+                to { transform: scale(0.9); }
             }
             .sp-source-actions-menu {
                 position: absolute;
@@ -1303,12 +1296,17 @@
                 border: 1px solid var(--sp-glass-border);
                 box-shadow: var(--sp-glass-shadow);
                 pointer-events: auto;
-                transform-origin: top left;
-                animation: sp-menu-surface-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;
+                transform-origin: var(--sp-menu-origin, top left);
+                animation:
+                    sp-surface-fade-in var(--sp-fade-in) var(--sp-ease-fade),
+                    sp-menu-open var(--sp-surface-in) var(--sp-ease-spring);
             }
-            .sp-source-actions-menu.is-top {
-                transform-origin: bottom left;
-                animation-name: sp-menu-surface-enter-top;
+            .sp-source-actions-menu.closing {
+                opacity: 0;
+                pointer-events: none;
+                animation:
+                    sp-surface-fade-out var(--sp-fade-out) var(--sp-ease-fade),
+                    sp-menu-close var(--sp-surface-out) var(--sp-ease-spring);
             }
             .sp-source-actions-menu-item {
                 width: 100%;
@@ -1322,9 +1320,6 @@
                 gap: 10px;
                 text-align: left;
                 cursor: pointer;
-                animation: sp-menu-item-enter var(--sp-motion-fast) var(--sp-ease-emphasized) backwards;
-                animation-delay: calc(var(--sp-menu-item-index, 0) * 24ms);
-                transform-origin: center;
             }
             .sp-source-actions-menu-item-content {
                 min-width: 0;
@@ -1610,25 +1605,12 @@
             }
 
             /* --- Move to Folder Modal & Overlay --- */
-            @keyframes sp-modal-enter {
-                0% {
-                    opacity: 0;
-                    transform: translate(-50%, -46%) scale(0.95);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translate(-50%, -50%) scale(1);
-                }
+            @keyframes sp-modal-open {
+                from { transform: var(--sp-from-transform, translate(-50%, calc(-50% + 16px))); }
             }
-            @keyframes sp-modal-leave {
-                0% {
-                    opacity: 1;
-                    transform: translate(-50%, -50%) scale(1);
-                }
-                100% {
-                    opacity: 0;
-                    transform: translate(-50%, -54%) scale(0.95);
-                }
+            @keyframes sp-modal-close {
+                from { transform: var(--sp-from-transform, translate(-50%, -50%)); }
+                to { transform: translate(-50%, calc(-50% + 8px)); }
             }
             @keyframes sp-modal-item-enter {
                 0% {
@@ -1649,7 +1631,6 @@
                 background: var(--sp-overlay-backdrop);
                 z-index: 10000;
                 opacity: 0;
-                transition: opacity var(--sp-motion-medium) var(--sp-ease-standard);
                 pointer-events: none;
                 display: flex;
                 align-items: center;
@@ -1659,6 +1640,12 @@
             .sp-overlay-backdrop.visible {
                 opacity: 1;
                 pointer-events: auto;
+                animation: sp-surface-fade-in var(--sp-fade-in) var(--sp-ease-fade);
+            }
+            .sp-overlay-backdrop.closing {
+                opacity: 0;
+                pointer-events: none;
+                animation: sp-surface-fade-out var(--sp-fade-out) var(--sp-ease-fade);
             }
             .sp-folder-modal {
                 position: fixed;
@@ -1680,18 +1667,21 @@
                 overflow: hidden;
                 opacity: 0;
                 pointer-events: none;
-                transition:
-                    transform var(--sp-motion-slow) var(--sp-ease-standard),
-                    opacity var(--sp-motion-slow) var(--sp-ease-standard);
             }
             
             .sp-folder-modal.visible {
                 opacity: 1;
                 pointer-events: auto;
-                animation: sp-modal-enter var(--sp-motion-slow) var(--sp-ease-emphasized) forwards;
+                animation:
+                    sp-surface-fade-in var(--sp-fade-in) var(--sp-ease-fade),
+                    sp-modal-open var(--sp-surface-in) var(--sp-ease-spring);
             }
             .sp-folder-modal.closing {
-                animation: sp-modal-leave var(--sp-motion-slow) var(--sp-ease-emphasized) forwards;
+                opacity: 0;
+                pointer-events: none;
+                animation:
+                    sp-surface-fade-out var(--sp-fade-out) var(--sp-ease-fade),
+                    sp-modal-close var(--sp-surface-out) var(--sp-ease-spring);
             }
             .sp-folder-modal-header {
                 padding: 16px 20px;

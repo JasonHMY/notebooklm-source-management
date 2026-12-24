@@ -314,3 +314,103 @@ test('rows and buttons change only their surface on hover and press', async () =
     }
     await page.close();
 });
+
+
+test('the source menu grows out of its button and leaves in two thirds of the time', async () => {
+    const page = await openNotebook(8, 'menu');
+    const result = await page.evaluate(async () => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        const button = root.querySelector('.sp-source-actions-button');
+        const longest = (menu) => Math.max(0, ...menu.getAnimations().map((animation) => (
+            animation.effect.getComputedTiming().duration
+        )));
+        button.click();
+        const opened = root.querySelector('.sp-source-actions-menu');
+        const rect = button.getBoundingClientRect();
+        const origin = getComputedStyle(opened).transformOrigin.split(' ').map(parseFloat);
+        const enter = longest(opened);
+        const atButton = [
+            opened.offsetLeft + origin[0] - (rect.left + rect.width / 2),
+            opened.offsetTop + origin[1] - (rect.top + rect.height / 2)
+        ];
+        opened.getAnimations().forEach((animation) => { animation.currentTime = 70; });
+        const halfway = [getComputedStyle(opened).opacity, getComputedStyle(opened).transform];
+        root.querySelector('.sp-source-actions-menu-item').focus();
+        button.click();
+        const leaving = root.querySelector('.sp-source-actions-menu');
+        const exit = longest(leaving);
+        const reversed = [getComputedStyle(leaving).opacity, getComputedStyle(leaving).transform];
+        const focused = root.activeElement === button;
+        const blocked = leaving.inert && leaving.getAttribute('aria-hidden') === 'true';
+        button.click();
+        const menus = root.querySelectorAll('.sp-source-actions-menu');
+        const resumed = [getComputedStyle(menus[0]).opacity, getComputedStyle(menus[0]).transform];
+        const count = menus.length;
+        const refocused = menus[0].contains(root.activeElement);
+        for (let index = 0; index < 10; index += 1) {
+            button.click();
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+        button.click();
+        return { enter, exit, atButton, halfway, reversed, resumed, focused, blocked, count, refocused };
+    });
+    expect(result.enter).toBe(342);
+    expect(result.exit / result.enter).toBeCloseTo(2 / 3, 1);
+    result.atButton.forEach((distance) => expect(Math.abs(distance)).toBeLessThan(1.5));
+    expect(Number(result.halfway[0])).toBeLessThan(1);
+    expect(result.reversed).toEqual(result.halfway);
+    expect(result.resumed).toEqual(result.reversed);
+    expect(result).toMatchObject({ focused: true, blocked: true, count: 1, refocused: true });
+    await expect(page.locator('.sp-source-actions-menu')).toHaveCount(0);
+    expect((await readFocus(page)).className).toContain('sp-source-actions-button');
+    await page.close();
+});
+
+test('a dialog hands focus back at once and is removed when its exit really ends', async () => {
+    const page = await openNotebook(8, 'dialog');
+    const opener = page.locator('#sp-settings-btn');
+    await opener.click();
+    await expect(page.locator('#sp-settings-modal')).toHaveClass(/visible/);
+    await page.evaluate(() => window.settle());
+    await page.locator('#sp-settings-modal').press('Escape');
+    const leaving = await page.evaluate(() => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        const surfaces = Array.from(root.querySelectorAll('.closing'));
+        surfaces.flatMap((surface) => surface.getAnimations()).forEach((animation) => animation.pause());
+        return {
+            focus: root.activeElement?.id,
+            inert: surfaces.map((surface) => surface.inert && getComputedStyle(surface).pointerEvents === 'none')
+        };
+    });
+    expect(leaving).toEqual({ focus: 'sp-settings-btn', inert: [true, true] });
+    await page.waitForTimeout(350);
+    await expect(page.locator('.sp-folder-modal.closing')).toHaveCount(1);
+
+    await opener.click();
+    await expect(page.locator('#sp-settings-modal')).toHaveClass(/visible/);
+    await expect(page.locator('.closing')).toHaveCount(0);
+    const inside = () => page.evaluate(() => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        return Boolean(root.querySelector('#sp-settings-modal')?.contains(root.activeElement));
+    });
+    await expect.poll(inside).toBe(true);
+    await page.waitForTimeout(700);
+    expect(await inside()).toBe(true);
+
+    await page.evaluate(async () => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+        root.querySelector('#sp-settings-modal .sp-modal-cancel').click();
+        for (let index = 0; index < 10; index += 1) {
+            root.querySelector('#sp-settings-btn').click();
+            while (!root.querySelector('#sp-settings-modal')) await nextTask();
+            if (index % 2) await new Promise((resolve) => setTimeout(resolve, index * 8));
+            root.querySelector('#sp-settings-modal .sp-modal-cancel').click();
+        }
+    });
+    await expect(page.locator('.sp-folder-modal, .sp-overlay-backdrop')).toHaveCount(0);
+    expect(await page.evaluate(() => (
+        document.querySelector('#sources-plus-root').shadowRoot.activeElement?.id
+    ))).toBe('sp-settings-btn');
+    await page.close();
+});

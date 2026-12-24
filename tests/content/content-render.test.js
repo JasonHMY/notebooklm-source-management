@@ -946,11 +946,9 @@ describe('manager shell structure', () => {
         const selectedSource = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item.selected-for-batch {');
         const batchActionBar = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-batch-action-bar {');
 
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-menu-surface-enter');
-        expect(sourceActionsMenu).toContain('animation: sp-menu-surface-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-menu-item-enter');
-        expect(sourceActionsMenuItem).toContain('animation: sp-menu-item-enter var(--sp-motion-fast) var(--sp-ease-emphasized) backwards;');
-        expect(sourceActionsMenuItem).toContain('animation-delay: calc(var(--sp-menu-item-index, 0) * 24ms);');
+        expect(sourceActionsMenu).toContain('transform-origin: var(--sp-menu-origin, top left);');
+        expect(sourceActionsMenu).toContain('sp-menu-open var(--sp-surface-in) var(--sp-ease-spring);');
+        expect(sourceActionsMenuItem).not.toContain('animation');
         expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('sp-list-item-enter');
         expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('sp-folder-pop');
         expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('@keyframes sp-batch-selected-pop');
@@ -2457,7 +2455,7 @@ describe('batch count and source menu motion rendering', () => {
             .every((caret) => caret.attrs['aria-expanded'] === 'false')).toBe(true);
     });
 
-    it('renders source action menu item stagger indexes for main menu and submenu separately', () => {
+    it('renders the main menu and its submenu separately', () => {
         let menuPositionState = { top: 20, left: 10, placement: 'bottom' };
         const layer = createRenderTestElement('div', { id: 'sp-source-actions-layer' });
         const sourcesByKey = new Map([['source-1', {
@@ -2511,17 +2509,10 @@ describe('batch count and source menu motion rendering', () => {
 
         const menus = layer.querySelectorAll('.sp-source-actions-menu');
         expect(menus).toHaveLength(2);
-        expect(menus[0].querySelectorAll('.sp-source-actions-menu-item').map((item) => item.attrs.style)).toEqual([
-            '--sp-menu-item-index:0;',
-            '--sp-menu-item-index:1;',
-            '--sp-menu-item-index:2;'
-        ]);
+        expect(menus[0].querySelectorAll('.sp-source-actions-menu-item')).toHaveLength(3);
         expect(menus[1].attrs['aria-label']).toBe('View source');
         const submenuItems = menus[1].querySelectorAll('.sp-source-actions-menu-item');
-        expect(submenuItems.map((item) => item.attrs.style)).toEqual([
-            '--sp-menu-item-index:0;',
-            '--sp-menu-item-index:1;'
-        ]);
+        expect(submenuItems).toHaveLength(2);
         expect(submenuItems[0].dataset.treeDirection).toBe('up');
         expect(submenuItems[0].disabled).toBe(true);
         expect(submenuItems[0].attrs['aria-disabled']).toBe('true');
