@@ -3221,6 +3221,24 @@ describe('manager launcher messaging', () => {
         expect(mod._getPendingPanelReattachStateForTest()).not.toBeNull();
     });
 
+    it('does not observe an unchanged panel again, because observing always reports a resize', () => {
+        const { panel, content } = createMockPanel({ visible: true, contentVisible: true });
+        mod._setProjectId('test-project');
+        global.document.querySelector = jest.fn(() => panel);
+
+        mod.bindPanelLifecycleHooks(panel);
+        const observer = mod._getPanelResizeObserverForTest();
+        const observedTargets = observer.observe.mock.calls.map(([target]) => target);
+        expect(observedTargets).toEqual([panel, content]);
+        mod.bindPanelLifecycleHooks(panel);
+        expect(observer.observe).toHaveBeenCalledTimes(2);
+
+        const nextPanel = createMockPanel({ visible: true, contentVisible: true });
+        mod.bindPanelLifecycleHooks(nextPanel.panel);
+        expect(observer.observe.mock.calls.slice(2).map(([target]) => target))
+            .toEqual([nextPanel.panel, nextPanel.content]);
+    });
+
     it('schedules follow-up lifecycle checks from native header clicks', () => {
         const { panel, header } = createMockPanel({ visible: true });
 

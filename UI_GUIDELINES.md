@@ -737,7 +737,9 @@ Rules:
   rows remain materialized until their interaction ends.
 - Windowed rows expose their logical position and complete set size through
   `aria-posinset` and `aria-setsize`. Reconciliation must reuse stable source
-  keys and scrolling may schedule at most one render per animation frame.
+  keys. Scrolling renders only when less than half of the overscan is left on a
+  side that has more rows, and at most once per animation frame. Dragging and
+  content, collapse, or drop changes always render.
 - The four precise-order buttons are omitted in batch mode. In filtered/search/isolation views they still operate on the canonical full tree, and their status reports canonical position rather than the visible subset.
 - At manager container widths of 320px or less, the group header wraps while its title keeps at least `6ch` of inline space and may use the existing two-line allowance. The count badge, precise-order cluster, add-subfolder, isolate, edit, and delete actions remain present and keyboard reachable; they may flow onto another line instead of collapsing the title. This breakpoint follows the manager container, not the browser viewport, so it also covers side panels under 200%/400% zoom.
 - New folders and subfolders enter inline naming immediately. A non-empty name commits one save, while Escape or an empty name cancels the temporary folder without creating an undo step. A rows patch must capture and restore the pending draft/editor, and persistence must omit the temporary folder and its parent/root edge until the name is confirmed. While naming, render must force the pending folder and ancestor path through search/tag/Quick View/isolation filters and virtual collapse; confirmation clears those view constraints and expands any stored-collapsed ancestors so the committed folder and focus target remain visible, while cancellation preserves the user's prior view.

@@ -3742,6 +3742,125 @@ describe('batch count and source menu motion rendering', () => {
         expect(childNodeReads).toBeLessThanOrEqual(rowCount + 5);
     });
 
+    describe('scrolling a windowed list', () => {
+        const createScrollableList = ({ dragActive = false } = {}) => {
+            const listContainer = createRenderTestElement('div', {
+                id: 'sources-list',
+                className: dragActive ? 'sp-drag-active' : ''
+            });
+            listContainer.scrollTop = 0;
+            listContainer.clientHeight = 10 * 44;
+            const sourcesByKey = new Map(Array.from({ length: 300 }, (_, index) => [
+                `scroll-source-${index}`,
+                { key: `scroll-source-${index}`, title: `Scroll source ${index}`, enabled: true }
+            ]));
+            const frameCallbacks = [];
+            const onAfterRender = jest.fn();
+            const renderModule = createContentRender({
+                el: createRenderTestElement,
+                sourceWindowRowHeight: 44,
+                getWindow: () => ({
+                    requestAnimationFrame: (callback) => frameCallbacks.push(callback)
+                }),
+                getDocument: () => ({
+                    createDocumentFragment: createRenderTestFragment,
+                    createElement: (tag) => createRenderTestElement(tag)
+                }),
+                getShadowRoot: () => ({
+                    querySelector: (selector) => (selector === '#sources-list' ? listContainer : null),
+                    getElementById: (id) => (id === 'sources-list' ? listContainer : null),
+                    appendChild: jest.fn()
+                }),
+                getState: () => ({
+                    root: Array.from(sourcesByKey.keys(), (key) => ({ type: 'source', key })),
+                    ungrouped: [],
+                    filterQuery: '',
+                    isBatchMode: false
+                }),
+                getSourcesByKey: () => sourcesByKey,
+                // The lightweight test nodes cannot be patched in place.
+                onBeforeRowsPatch: () => { listContainer.childNodes = []; },
+                onAfterRender,
+                getMessage: (key) => key
+            });
+            renderModule.render();
+            onAfterRender.mockClear();
+            const onScroll = listContainer.addEventListener.mock.calls
+                .find(([type]) => type === 'scroll')[1];
+            const scrollToRow = (row) => {
+                listContainer.scrollTop = row * 44;
+                onScroll();
+            };
+            return { frameCallbacks, listContainer, onAfterRender, renderModule, scrollToRow };
+        };
+
+        it('does not render while the mounted rows still cover the viewport', () => {
+            const { frameCallbacks, onAfterRender, scrollToRow } = createScrollableList();
+
+            for (let row = 1; row <= 10; row += 1) scrollToRow(row);
+
+            expect(frameCallbacks).toHaveLength(0);
+            expect(onAfterRender).not.toHaveBeenCalled();
+        });
+
+        it('renders once per frame when scrolling uses up half of the overscan', () => {
+            const {
+                frameCallbacks, listContainer, onAfterRender, scrollToRow
+            } = createScrollableList();
+
+            scrollToRow(11);
+            scrollToRow(12);
+            expect(frameCallbacks).toHaveLength(1);
+            frameCallbacks[0]();
+            expect(onAfterRender).toHaveBeenCalledTimes(1);
+            expect(listContainer.dataset.windowEnd).toBe('42');
+
+            // The new window is the reference for the next check, in both directions.
+            scrollToRow(15);
+            scrollToRow(1);
+            expect(frameCallbacks).toHaveLength(1);
+            scrollToRow(290);
+            expect(frameCallbacks).toHaveLength(2);
+        });
+
+        it('mounts the first and last rows when scrolling reaches either end', () => {
+            const { frameCallbacks, listContainer, scrollToRow } = createScrollableList();
+
+            scrollToRow(28);
+            frameCallbacks.pop()();
+            expect(listContainer.dataset.windowStart).toBe('8');
+            scrollToRow(0);
+            expect(frameCallbacks).toHaveLength(1);
+            frameCallbacks.pop()();
+            expect(listContainer.dataset.windowStart).toBe('0');
+
+            scrollToRow(265);
+            frameCallbacks.pop()();
+            expect(listContainer.dataset.windowEnd).toBe('295');
+            scrollToRow(290);
+            frameCallbacks.pop()();
+            expect(listContainer.dataset.windowEnd).toBe('300');
+        });
+
+        it('keeps rendering on every scrolled frame during a drag', () => {
+            const { frameCallbacks, scrollToRow } = createScrollableList({ dragActive: true });
+
+            scrollToRow(1);
+
+            expect(frameCallbacks).toHaveLength(1);
+        });
+
+        it('still renders a content change that does not move the window', () => {
+            const { frameCallbacks, onAfterRender, renderModule, scrollToRow } = createScrollableList();
+
+            scrollToRow(1);
+            renderModule.scheduleRender();
+            frameCallbacks[0]();
+
+            expect(onAfterRender).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it('coalesces scheduled renders to one callback per animation frame', () => {
         const listContainer = createRenderTestElement('div', { id: 'sources-list' });
         const frameCallbacks = [];

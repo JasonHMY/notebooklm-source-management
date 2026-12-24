@@ -1022,6 +1022,9 @@ test.describe('windowed reflow trusted drag', () => {
             throw error;
         }
         expect(await remoteAnchor.getAttribute('data-source-key')).not.toBe(selectedKeys[40]);
+        // The anchor counts as found with a few pixels showing at the list edge, which can
+        // leave the folded row directly above it just outside the list.
+        await scrollWindowToOrdinal(page, remoteOrdinal, { allowFolded: true });
         const remoteKey = selectedKeys[40];
         await expect.poll(() => readWindowedRowState(page, remoteKey)).toMatchObject({
             selected: true,

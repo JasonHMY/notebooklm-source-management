@@ -631,6 +631,18 @@
             return lastSourceWindowMetadata;
         }
 
+        // Scrolling only moves rows that are already mounted, so it needs a new render
+        // once less than half of the overscan is left on a side that has more rows.
+        function isSourceWindowNearlyScrolledPast(listContainer) {
+            const next = resolveSourceWindowRange(listContainer, lastVisibleLogicalSourceKeys.length);
+            const slack = Math.floor(next.overscan / 2);
+            const missingAbove = lastSourceWindowMetadata.start - next.start;
+            const missingBelow = next.end - lastSourceWindowMetadata.end;
+            // The range is clamped at both ends of the list, so any missing row counts there.
+            return missingAbove > (next.start === 0 ? 0 : slack)
+                || missingBelow > (next.end === lastVisibleLogicalSourceKeys.length ? 0 : slack);
+        }
+
         function bindSourceWindowingScroll(listContainer) {
             if (
                 !listContainer
@@ -641,8 +653,11 @@
             }
 
             listContainer.addEventListener('scroll', () => {
-                if (listContainer.dataset?.sourceWindowingActive !== 'true') return;
-                scheduleRender();
+                if (listContainer.dataset?.sourceWindowingActive !== 'true' || isRenderScheduled) return;
+                // Dragging pins and folds rows as it scrolls, so it always re-renders.
+                if (isSourceWindowDragActive(listContainer) || isSourceWindowNearlyScrolledPast(listContainer)) {
+                    scheduleRender();
+                }
             }, { passive: true });
             listContainer.__spSourceWindowScrollBound = true;
             return true;
