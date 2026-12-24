@@ -4847,6 +4847,7 @@
             return true;
         });
         closeSourceActionMenu();
+        listMotion.request('quick');
         render();
         return Promise.resolve(transition?.confirmation).then((result) => (
             result?.ok === true
@@ -4872,6 +4873,7 @@
             return true;
         });
         closeSourceActionMenu();
+        listMotion.request('quick');
         render();
         return Promise.resolve(transition?.confirmation).then((result) => (
             result?.ok === true

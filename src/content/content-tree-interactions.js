@@ -3553,6 +3553,7 @@
                     state.activeQuickViewKind = null;
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 return;
             }
@@ -3562,6 +3563,7 @@
                     setActiveIsolationGroupId(null);
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 onEffectiveStateSyncConfirmed(transition?.nextStates, () => {
                     showToast(getMessage('ui_isolation_cleared_toast'));
@@ -3574,6 +3576,7 @@
                     state.activeTagId = null;
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 return;
             }
@@ -3593,6 +3596,7 @@
                     setActiveIsolationGroupId(null);
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 getShadowRoot()?.getElementById?.('sp-search')?.focus?.();
                 return;
@@ -3603,6 +3607,7 @@
                     setActiveIsolationGroupId(null);
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 getShadowRoot()?.getElementById?.('sp-search')?.focus?.();
                 return;
@@ -3628,6 +3633,7 @@
                     setActiveIsolationGroupId(isolationGroupId === groupId ? null : groupId);
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 onEffectiveStateSyncConfirmed(transition?.nextStates, () => {
                     showToast(

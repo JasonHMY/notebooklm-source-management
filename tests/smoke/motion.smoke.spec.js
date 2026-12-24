@@ -225,3 +225,62 @@ test('reduced motion removes rows at once and fades new ones without moving', as
     expect(keyframes.every(({ duration, transform }) => duration <= 150 && !transform)).toBe(true);
     await page.close();
 });
+
+test('typing a search swaps results at once and keeps the field and caret', async () => {
+    const page = await openNotebook(12, 'search');
+    await page.locator('#sp-search-btn').click();
+    const search = page.locator('#sp-search');
+    await search.pressSequentially('source 01');
+    await expect(page.locator('#sources-list .source-item')).toHaveCount(4);
+    await search.press('ArrowLeft');
+    await page.evaluate(() => window.settle());
+    const result = await page.evaluate(async () => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        const input = root.querySelector('#sp-search');
+        input.setRangeText('0', input.selectionStart, input.selectionStart, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const caret = input.selectionStart;
+        let animated = 0;
+        for (let frame = 0; frame < 20; frame += 1) {
+            await new Promise(requestAnimationFrame);
+            animated += root.getAnimations().filter(({ effect }) => (
+                effect.target.closest('#sources-list, .sp-list-exit-layer')
+                && effect.getKeyframes().some((keyframe) => 'opacity' in keyframe || 'transform' in keyframe)
+            )).length;
+        }
+        return {
+            animated,
+            sameField: root.activeElement === input,
+            caretKept: input.selectionStart === caret,
+            value: input.value,
+            rows: root.querySelectorAll('#sources-list .source-item').length
+        };
+    });
+    expect(result).toEqual({ animated: 0, sameField: true, caretKept: true, value: 'source 001', rows: 1 });
+    await page.close();
+});
+
+test('a quick view shifts the rows that stay and only fades the others', async () => {
+    const page = await openNotebook(8, 'filter');
+    // The fixture starts unselected, so everything but these two is disabled.
+    for (const index of [2, 5]) {
+        await page.locator('#sources-list .source-item .sp-checkbox').nth(index).click();
+    }
+    await page.evaluate(() => window.settle());
+    const step = await page.evaluate(() => window.actAndRead('[data-quick-view-kind="disabled"]'));
+    const kept = Object.keys(step.first).filter((key) => key !== 'ungrouped');
+    expect(kept).toHaveLength(6);
+    kept.forEach((key) => expectSameTop(step.first, step.before, key));
+    expect(step.leaving).toHaveLength(2);
+    expect(step.durations.length).toBeGreaterThan(0);
+    expect(Math.max(...step.durations)).toBeLessThan(300);
+
+    await page.evaluate(() => window.settle());
+    const back = await page.evaluate(() => window.actAndRead('[data-quick-view-kind="all"]'));
+    kept.forEach((key) => expectSameTop(back.first, back.before, key));
+    expect(Object.keys(back.first).filter((key) => (
+        !kept.includes(key) && key !== 'ungrouped' && back.first[key].opacity === 0
+    ))).toHaveLength(2);
+    expect((await page.evaluate(() => window.settle())).leftovers).toBe(0);
+    await page.close();
+});
