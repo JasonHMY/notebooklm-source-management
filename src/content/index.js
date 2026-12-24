@@ -696,6 +696,7 @@
         },
         onNativeSourceRenameStarted: (...args) => startNativeRenameWatcher(...args),
         onNativeSourceDeleteAccepted: (...args) => handleNativeSourceDeleteAccepted(...args),
+        onSourceRemovalRendered: () => restoreRemovalFocus(),
         recordNativeActionFailure: (details) => {
             const failure = Object.assign({
                 occurredAt: new Date().toISOString()
@@ -737,6 +738,8 @@
             });
             return false;
         }
+        if (!isDeletingSources) rememberRemovalFocus({ kind: 'source', key: sourceKey });
+        listMotion.request('standard');
         sourcesByKey.delete(sourceKey);
         sourceTagsById.delete(sourceKey);
         pendingBatchKeys.delete(sourceKey);
@@ -1546,6 +1549,7 @@
         getMessage,
         closeSourceActionMenu: (...args) => closeSourceActionMenu(...args),
         render: (...args) => render(...args),
+        requestListMotion: () => listMotion.request('standard'),
         runSaveAfterHistory: (options) => saveState(options),
         onHistoryStateChange: () => updateUndoRedoControls(),
         stackLimit: UNDO_STACK_LIMIT
@@ -1843,6 +1847,8 @@
         canMoveSourceToUngrouped,
         moveSourceToUngrouped,
         handleInteraction,
+        rememberRemovalFocus,
+        restoreRemovalFocus,
         handleOriginalCheckboxChange,
         handleDrop,
         handleDragEnd,
@@ -5590,6 +5596,7 @@
 
         isDeletingSources = true;
         lastBatchDeleteResult = null;
+        rememberRemovalFocus({ kind: 'source', key: keysToDelete[0] });
         render();
 
         const succeeded = [];
@@ -5700,6 +5707,7 @@
                 }
             } finally {
                 render(); // The heartbeat observer will catch the actual DOM removals eventually
+                if (succeeded.length > 0) restoreRemovalFocus();
             }
         }
         return lastBatchDeleteResult;

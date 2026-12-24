@@ -99,6 +99,16 @@ async function addFolder(page, title) {
     return page.locator('.group-container', { hasText: title }).getAttribute('data-group-id');
 }
 
+function readFocus(page) {
+    return page.evaluate(() => {
+        const active = document.querySelector('#sources-plus-root').shadowRoot.activeElement;
+        return active && {
+            className: active.className,
+            groupId: active.closest('.group-container')?.dataset.groupId
+        };
+    });
+}
+
 function expectSameTop(first, before, key) {
     expect(Math.abs(first[key].top - before[key].top), key).toBeLessThan(1);
 }
@@ -145,5 +155,73 @@ test('rows mounted by scrolling play no entrance', async () => {
     });
     expect(result.mounted).toBeGreaterThan(20);
     expect(result.animated).toBe(0);
+    await page.close();
+});
+
+test('deleting a folder fades it in place, closes the gap, and moves focus next door', async () => {
+    const page = await openNotebook(8, 'delete');
+    const first = await addFolder(page, 'Alpha');
+    const second = await addFolder(page, 'Beta');
+    await page.evaluate(() => window.settle());
+    const step = await page.evaluate((id) => (
+        window.actAndRead(`.group-container[data-group-id="${id}"] .sp-delete-button`)
+    ), first);
+
+    expect(step.leaving.length).toBeGreaterThan(0);
+    expect(Math.abs(step.leaving[0].top - step.before[first].top)).toBeLessThan(1);
+    expect(step.leaving.every((row) => row.opacity === 1 && row.keys.length === 0)).toBe(true);
+    expect(step.layerInert).toBe(true);
+    Object.keys(step.first).forEach((key) => expectSameTop(step.first, step.before, key));
+    expect(await readFocus(page)).toEqual({ className: 'sp-caret', groupId: second });
+
+    // Undo half way: everything continues from what is on screen.
+    const undo = await page.evaluate(() => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        root.getAnimations().forEach((animation) => {
+            animation.pause();
+            animation.currentTime = 40;
+        });
+        const ghostOpacity = Number(getComputedStyle(root.querySelector('.sp-list-exit-layer > *')).opacity);
+        return { ghostOpacity, ...window.actAndRead('#sp-undo-btn') };
+    });
+    const header = await page.evaluate((id) => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        const animation = root.getAnimations().find(({ effect }) => (
+            effect.target.closest(`[data-group-id="${id}"]`) && 'opacity' in effect.getKeyframes()[0]
+        ));
+        return Number(animation.effect.getKeyframes()[0].opacity);
+    }, first);
+    expect(undo.ghostOpacity).toBeGreaterThan(0.1);
+    expect(undo.ghostOpacity).toBeLessThan(0.95);
+    expect(header).toBeCloseTo(undo.ghostOpacity, 2);
+    expect(undo.leaving).toEqual([]);
+    Object.keys(undo.before).forEach((key) => expectSameTop(undo.first, undo.before, key));
+
+    const last = await page.evaluate(() => window.settle());
+    expect(last.leftovers).toBe(0);
+    expect(last.rows[first].opacity).toBe(1);
+    expect(last.rows[first].top).toBeCloseTo(step.before[first].top, 0);
+    await page.close();
+});
+
+test('reduced motion removes rows at once and fades new ones without moving', async () => {
+    const page = await openNotebook(8, 'reduced', { reducedMotion: 'reduce' });
+    const id = await addFolder(page, 'Alpha');
+    await page.evaluate(() => window.settle());
+    const removed = await page.evaluate((groupId) => (
+        window.actAndRead(`.group-container[data-group-id="${groupId}"] .sp-delete-button`)
+    ), id);
+    expect(removed.leaving).toEqual([]);
+    expect(removed.first.ungrouped.top).toBeLessThan(removed.before.ungrouped.top - 10);
+    const keyframes = await page.evaluate(() => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        root.querySelector('#sp-new-group-btn').click();
+        return root.getAnimations().filter((animation) => !(animation instanceof window.CSSTransition)).map(({ effect }) => ({
+            duration: effect.getComputedTiming().duration,
+            transform: effect.getKeyframes().some((frame) => 'transform' in frame)
+        }));
+    });
+    expect(keyframes.length).toBeGreaterThan(0);
+    expect(keyframes.every(({ duration, transform }) => duration <= 150 && !transform)).toBe(true);
     await page.close();
 });

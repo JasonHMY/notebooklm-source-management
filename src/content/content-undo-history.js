@@ -8,7 +8,7 @@
      * pre-operation runtime snapshot without moving either stack.
      *
      * @param {Object} deps Required: cloneSerializableData, buildPersistableState, applyPersistableSnapshotToRuntime.
-     *   Optional: showToast, getMessage, closeSourceActionMenu, render, runSaveAfterHistory,
+     *   Optional: showToast, getMessage, closeSourceActionMenu, render, requestListMotion, runSaveAfterHistory,
      *   runSaveAfterUndo (legacy alias), onHistoryStateChange, stackLimit (default 20).
      * @returns {Object} Transactional undo/redo history helpers.
      */
@@ -21,6 +21,7 @@
             getMessage = (key) => key,
             closeSourceActionMenu = () => {},
             render = () => {},
+            requestListMotion = () => {},
             runSaveAfterHistory,
             runSaveAfterUndo = () => {},
             onHistoryStateChange = () => {},
@@ -162,6 +163,7 @@
             let applyAttempted = false;
             try {
                 applyAttempted = true;
+                requestListMotion();
                 if (!applyPersistableSnapshotToRuntime(snapshot)) {
                     throw new Error('history_snapshot_apply_failed');
                 }

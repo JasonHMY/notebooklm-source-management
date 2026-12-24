@@ -349,6 +349,59 @@
             return root && typeof root.getElementById === 'function' ? root.getElementById('sources-list') : null;
         }
 
+        let removalFocus = null;
+
+        function getFocusableRows() {
+            const list = getSourceListContainer();
+            if (!list || typeof list.querySelectorAll !== 'function') return [];
+            return Array.from(list.querySelectorAll(
+                '.source-item[data-source-key], .group-header[data-group-id]'
+            )).filter((row) => !row.closest('.group-children.collapsed'));
+        }
+
+        // Call before a row goes away: the rows around it are the only record of
+        // which one is next to it.
+        function rememberRemovalFocus(item) {
+            const rows = getFocusableRows();
+            const getKey = (row) => (row.dataset.sourceKey
+                ? `source:${row.dataset.sourceKey}`
+                : `group:${row.dataset.groupId}`);
+            const index = rows.findIndex((row) => getKey(row) === `${item.kind}:${item.key}`);
+            if (index < 0) return;
+            const removed = item.kind === 'group' ? rows[index].closest('.group-container') : rows[index];
+            removalFocus = [
+                ...rows.slice(index + 1).filter((row) => !removed.contains(row)),
+                ...rows.slice(0, index).reverse()
+            ].map(getKey);
+        }
+
+        // Call after the render that dropped the row. Focus the user has already
+        // put somewhere else stays there.
+        function restoreRemovalFocus() {
+            const keys = removalFocus;
+            removalFocus = null;
+            const documentObj = getDocument();
+            const shadowRoot = getShadowRoot();
+            const active = documentObj?.activeElement;
+            if (!keys || shadowRoot?.activeElement) return false;
+            if (active && active !== documentObj.body && active !== shadowRoot?.host) return false;
+            for (const key of keys) {
+                const isSource = key.startsWith('source:');
+                const id = key.slice(key.indexOf(':') + 1);
+                const row = getFocusableRows().find((candidate) => (
+                    isSource ? candidate.dataset.sourceKey === id : candidate.dataset.groupId === id
+                ));
+                const control = row?.querySelector(isSource
+                    ? 'input:not(:disabled), .sp-source-actions-button:not(:disabled)'
+                    : '.sp-caret');
+                if (control) {
+                    control.focus({ preventScroll: true });
+                    return true;
+                }
+            }
+            return false;
+        }
+
         function mountPointerGhost(ghost, origin, pointer, cachedRect = null) {
             const rect = cachedRect || origin?.getBoundingClientRect?.();
             if (!rect || !(rect.width > 0)) {
@@ -3800,6 +3853,7 @@
                 }
 
                 const previousEffectiveStates = collectEffectiveSourceStates();
+                rememberRemovalFocus({ kind: 'group', key: groupId });
                 const result = treePlacement.removeGroup({
                     item: { kind: 'group', id: groupId }
                 });
@@ -3810,7 +3864,9 @@
                 }
                 rebuildPlacementParentMap();
                 syncSourcesToEffectiveState(previousEffectiveStates);
+                listMotion.request('standard');
                 render();
+                restoreRemovalFocus();
                 saveState({ immediate: true, critical: true });
             }
         }
@@ -3941,6 +3997,7 @@
                 });
                 if (result?.changed) {
                     rebuildPlacementParentMap();
+                    listMotion.request('standard');
                 }
                 cleanup(options.focusReturnSelector || '#sp-new-group-btn');
             };
@@ -6925,6 +6982,8 @@
             executeDirectionalTreeMove,
             toggleGroupCollapse,
             handleInteraction,
+            rememberRemovalFocus,
+            restoreRemovalFocus,
             handleOriginalCheckboxChange,
             triggerRename,
             startDrag,
