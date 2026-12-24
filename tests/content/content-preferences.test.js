@@ -103,7 +103,6 @@ describe('content preferences', () => {
         expect(preferences.getLanguageOverride()).toBe('auto');
         expect(preferences.getCommandShortcuts()).toEqual({});
         expect(preferences.getVisibleQuickViewKinds()).toEqual(DEFAULT_QUICK_VIEWS);
-        expect(preferences.getHoverSpotlightEnabled()).toBe(true);
         expect(preferences.getDragMode()).toBe('reflow');
     });
 
@@ -142,7 +141,6 @@ describe('content preferences', () => {
             'quick-view-recent': 'Meta+Shift+R'
         });
         expect(preferences.getVisibleQuickViewKinds()).toEqual(['all', 'issues']);
-        expect(preferences.getHoverSpotlightEnabled()).toBe(false);
         expect(preferences.getPreferenceUsageState()).toEqual({
             hasExistingPluginData: true,
             hasStoredPreferences: true
@@ -300,7 +298,6 @@ describe('content preferences', () => {
             'all',
             'issues'
         ]);
-        expect(preferences.getHoverSpotlightEnabled()).toBe(false);
         expect(preferences.getDragMode()).toBe('reflow');
         expect(preferences.getPreferencesLoadStatus()).toBe('loaded');
     });
@@ -387,7 +384,6 @@ describe('content preferences', () => {
         });
         expect(preferences.getVisibleQuickViewKinds())
             .toEqual(['all', 'issues']);
-        expect(preferences.getHoverSpotlightEnabled()).toBe(false);
         expect(preferences.getPreferencesLoadStatus()).toBe('failed');
     });
 
@@ -648,7 +644,6 @@ describe('content preferences', () => {
             ['setWhatsNewSeenVersion', 'getWhatsNewSeenVersion', '2.7.4', ''],
             ['setHistoryRetentionLimit', 'getHistoryRetentionLimit', 50, 20],
             ['setLanguageOverride', 'getLanguageOverride', 'es', 'auto'],
-            ['setHoverSpotlightEnabled', 'getHoverSpotlightEnabled', false, true],
             ['setDragMode', 'getDragMode', 'classic', 'reflow']
         ];
 
@@ -782,14 +777,6 @@ describe('content preferences', () => {
             hasStoredPreferences: false
         });
         expect(preferences.getCommandShortcut('quick-view-recent')).toBe('Meta+Shift+R');
-    });
-
-    it('treats only strict false as disabling hover spotlight', async () => {
-        const { chromeApi } = createRuntimeMock();
-        const preferences = createContentPreferences({ chrome: chromeApi });
-
-        await expect(preferences.setHoverSpotlightEnabled(false)).resolves.toBe(false);
-        await expect(preferences.setHoverSpotlightEnabled(undefined)).resolves.toBe(true);
     });
 
     it('normalizes unknown drag modes to Classic', async () => {

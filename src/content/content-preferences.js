@@ -41,7 +41,6 @@
         let languageOverride = normalizeLanguageOverride();
         let commandShortcuts = normalizeCommandShortcuts();
         let visibleQuickViewKinds = normalizeVisibleQuickViewKinds();
-        let appearancePreferences = normalizeAppearancePreferences();
         let dragMode = normalizeDragMode();
         let preferencesLoadStatus = 'idle';
         let preferencesLoadPromise = null;
@@ -61,7 +60,6 @@
             'languageOverride',
             'commandShortcuts',
             'visibleQuickViewKinds',
-            'appearancePreferences',
             'dragMode'
         ];
         let latestAppliedOperationIdByField
@@ -122,10 +120,6 @@
                 visibleQuickViewKinds: normalizeVisibleQuickViewKinds(
                     preferences?.visibleQuickViewKinds
                 ),
-                appearancePreferences: normalizeAppearancePreferences(
-                    preferences?.appearance
-                        ?? preferences?.appearancePreferences
-                ),
                 dragMode: normalizeDragMode(preferences?.dragMode)
             };
         }
@@ -144,10 +138,7 @@
                 ),
                 visibleQuickViewKinds: [
                     ...(state.visibleQuickViewKinds || [])
-                ],
-                appearancePreferences: {
-                    ...(state.appearancePreferences || {})
-                }
+                ]
             };
         }
 
@@ -168,14 +159,6 @@
                 clonedPatch.visibleQuickViewKinds = [
                     ...(patch.visibleQuickViewKinds || [])
                 ];
-            }
-            if (Object.prototype.hasOwnProperty.call(
-                patch,
-                'appearancePreferences'
-            )) {
-                clonedPatch.appearancePreferences = {
-                    ...(patch.appearancePreferences || {})
-                };
             }
             return clonedPatch;
         }
@@ -258,7 +241,6 @@
             languageOverride = normalizedState.languageOverride;
             commandShortcuts = normalizedState.commandShortcuts;
             visibleQuickViewKinds = normalizedState.visibleQuickViewKinds;
-            appearancePreferences = normalizedState.appearancePreferences;
             dragMode = normalizedState.dragMode;
         }
 
@@ -707,23 +689,6 @@
             return getVisibleQuickViewKinds();
         }
 
-        async function setHoverSpotlightEnabled(enabled) {
-            const nextValue = enabled !== false;
-            const nextAppearance = {
-                ...appearancePreferences,
-                hoverSpotlightEnabled: nextValue
-            };
-            await runPreferenceMutation(
-                {
-                    appearance: {
-                        hoverSpotlightEnabled: nextValue
-                    }
-                },
-                { appearancePreferences: nextAppearance }
-            );
-            return appearancePreferences.hoverSpotlightEnabled;
-        }
-
         async function setDragMode(mode) {
             const nextValue = normalizeDragMode(mode);
             await runPreferenceMutation(
@@ -774,10 +739,6 @@
             return [...visibleQuickViewKinds];
         }
 
-        function getHoverSpotlightEnabled() {
-            return appearancePreferences.hoverSpotlightEnabled;
-        }
-
         function getDragMode() {
             return dragMode;
         }
@@ -823,8 +784,6 @@
             setCommandShortcut,
             getVisibleQuickViewKinds,
             setVisibleQuickViewKinds,
-            getHoverSpotlightEnabled,
-            setHoverSpotlightEnabled,
             getDragMode,
             setDragMode,
             _resetForTest: resetForTest
