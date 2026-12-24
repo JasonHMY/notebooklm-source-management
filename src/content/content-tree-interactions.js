@@ -321,6 +321,9 @@
             };
 
         const listMotion = deps.listMotion || { request: () => {}, finish: () => {} };
+        const getScrollBehavior = () => (
+            globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'
+        );
 
         const dragMulti = (typeof deps.dragMulti === 'object' && deps.dragMulti)
             ? deps.dragMulti
@@ -3504,6 +3507,8 @@
                     'transitionend',
                     settleExpandedChildren
                 );
+                // Without a transition (reduced motion) there is no end event to wait for.
+                if (childrenContainer.getAnimations?.().length === 0) settleExpandedChildren();
             }
 
             save({ immediate: true });
@@ -6420,7 +6425,7 @@
                     if (_listAfter && typeof _listAfter.querySelector === 'function') {
                         const _ungroupedHeader = _listAfter.querySelector('.ungrouped-header');
                         if (_ungroupedHeader && typeof _ungroupedHeader.scrollIntoView === 'function') {
-                            try { _ungroupedHeader.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+                            try { _ungroupedHeader.scrollIntoView({ behavior: getScrollBehavior(), block: 'center' }); } catch (_) {}
                         }
                     }
                 }
@@ -6549,7 +6554,7 @@
                     }
                 }
             }
-            // Landed-element fade-in: gentle opacity 0→1 over 180ms.
+            // Landed-element fade-in: gentle opacity 0→1 over 134ms.
             //
             // Direction-neutral by design — uses opacity only (no transform / scaleY /
             // slide-from-X) to avoid the "from right" appearance that the previous
@@ -6567,8 +6572,8 @@
             // loop above. Sequence:
             //   1. jump to opacity 0 instantly (transition still none → no animation)
             //   2. force layout flush so the 0 commits before transition activates
-            //   3. switch to `transition: opacity 180ms` and target opacity ''
-            //      → browser animates from 0 to natural over 180ms
+            //   3. switch to `transition: opacity 134ms` and target opacity ''
+            //      → browser animates from 0 to natural over 134ms
             //   4. after 220ms setTimeout, clear inline transition so the base
             //      `.source-item` transition rule (covers background/box-shadow/etc.)
             //      regains effect for subsequent hover / focus changes.
@@ -6588,7 +6593,7 @@
                 if (!el || !el.style) continue;
                 el.style.opacity = '0';
                 void el.offsetHeight; // force layout flush so opacity 0 commits
-                el.style.transition = 'opacity 180ms cubic-bezier(0.2, 0, 0, 1)';
+                el.style.transition = 'opacity 134ms cubic-bezier(0.42, 0, 0.58, 1)';
                 el.style.opacity = '';
                 if (typeof setTimeoutFn === 'function') {
                     const _landedCleanup = ((target) => () => {

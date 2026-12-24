@@ -3575,80 +3575,69 @@
                 }
             }
 
+            /* Color and state still change, surfaces fade in place within 150ms, and
+               nothing travels, scales, blurs, staggers, or loops. A new rule that moves
+               something must be listed here. */
             @media (prefers-reduced-motion: reduce) {
                 :host {
-                    --sp-motion-fast: 1ms;
-                    --sp-motion-base: 1ms;
-                    --sp-motion-medium: 1ms;
-                    --sp-motion-slow: 1ms;
+                    --sp-motion-base: 134ms;
+                    --sp-hover-out: 150ms;
                 }
 
-                *,
-                *::before,
-                *::after {
-                    animation-duration: 1ms !important;
-                    animation-iteration-count: 1 !important;
-                    animation-delay: 0ms !important;
-                    transition-duration: 1ms !important;
-                    transition-delay: 0ms !important;
-                    scroll-behavior: auto !important;
-                }
-
-                .sp-spinner {
-                    animation: spin 1s linear infinite !important;
-                }
-
-                .loading-source .title-container,
+                .sp-overlay-backdrop.visible,
+                .sp-folder-modal.visible,
                 .sp-source-actions-menu,
-                .sp-source-actions-menu-item,
+                .sp-batch-action-bar {
+                    animation-name: sp-surface-fade-in;
+                }
+                .sp-overlay-backdrop.closing,
+                .sp-folder-modal.closing,
+                .sp-source-actions-menu.closing,
+                .sp-batch-action-bar.closing {
+                    animation-name: sp-surface-fade-out;
+                }
                 .sp-folder-option,
                 .sp-tag-option,
                 .sp-tag-manage-item,
-                .sp-batch-action-bar,
-                .source-item.selected-for-batch,
-                .sp-folder-modal.visible,
-                .sp-folder-modal.closing {
-                    animation: none !important;
+                .sp-native-label-import-item {
+                    animation: none;
                 }
 
-                .sp-icon-button:hover,
-                .sp-icon-button:active,
-                .sp-button:hover,
-                .sp-button:active,
-                .source-item:hover,
-                .source-item:active,
-                .group-header:hover,
-                .group-header:active,
-                .sp-source-actions-button:hover,
-                .sp-source-actions-button:active,
-                .sp-tree-order-button:hover,
-                .sp-tree-order-button:active,
-                .sp-add-subgroup-button:hover,
-                .sp-add-subgroup-button:active,
-                .sp-isolate-button:hover,
-                .sp-isolate-button:active,
-                .sp-edit-button:hover,
-                .sp-edit-button:active,
-                .sp-delete-button:hover,
-                .sp-delete-button:active,
-                .sp-folder-option:hover,
-                .sp-folder-option:focus-visible,
-                .sp-tag-option:hover,
-                .sp-tag-option:focus-within,
-                .sp-tag-row:hover,
-                .sp-tag-row:focus-within,
-                .sp-tag-row-button:hover,
-                .sp-modal-cancel:hover,
-                .sp-modal-cancel:active,
-                .sp-empty-state,
+                /* Loading stays readable as a still ring next to its status text. */
+                .sp-spinner,
+                .loading-source .title-container {
+                    animation: none;
+                }
+
+                .sp-container,
+                .sp-search-container,
+                .group-container,
+                .group-children,
+                .group-children.sp-drag-guide::before,
+                .sp-settings-collapsible-body {
+                    transition: none;
+                }
+                .sp-save-status,
+                .source-item,
+                .group-header,
+                .sp-caret,
+                .icon-container,
+                .sp-settings-collapsible-chevron,
+                .sp-toggle-slider::before,
+                .sp-empty-state {
+                    transition-property: background-color, border-color, color;
+                    transition-duration: var(--sp-fade-in);
+                }
+                .sp-container.sp-focus-ring,
                 .group-container.drag-into > .group-children > .sp-empty-state {
-                    transform: none !important;
+                    transform: none;
                 }
 
                 .sp-toast,
                 .sp-toast.show {
-                    filter: none !important;
-                    transform: translateX(-50%) !important;
+                    filter: none;
+                    transform: translateX(-50%);
+                    transition: opacity var(--sp-fade-in) var(--sp-ease-fade);
                 }
             }
         `;

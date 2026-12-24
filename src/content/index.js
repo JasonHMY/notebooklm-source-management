@@ -3327,7 +3327,8 @@
         }
 
         const container = shadowRoot.querySelector('.sp-container');
-        shadowRoot.host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        shadowRoot.host.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
 
         container.classList.remove('sp-focus-ring');
         void container.offsetWidth;

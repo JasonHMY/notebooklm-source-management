@@ -1163,9 +1163,13 @@ Required rules:
   resizer, active-option outline, and semantic foregrounds mapped to system
   colors. Do not disable forced-color adjustment for interactive controls unless
   an equivalent system-color treatment is supplied.
-- `prefers-reduced-motion: reduce` collapses duration tokens and removes
-  non-essential transitions/animations while preserving visible state changes,
-  focus, and loading identification.
+- `prefers-reduced-motion: reduce` names what stops instead of clamping
+  everything to 1ms: nothing travels, scales, blurs, staggers, or loops. Color
+  and state still change, surfaces fade in place within 150ms, and drag still
+  follows the pointer and lands directly. A rule that moves something must be
+  added to the block in `content-style-text.js` (and `popup/styles.css`);
+  `motion.smoke.spec.js` audits every step for leftovers. Code that waits for
+  the end of a transition must also work when none runs.
 - At 240px and 320px panel widths, toolbars and batch actions wrap without
   shrinking controls below an operable size; modal content may scroll instead of
   clipping actions. At 200% and 400% browser zoom, the same rule applies: no
@@ -1210,7 +1214,7 @@ Use this as the default state matrix.
 
 ### Loading
 
-- Show spinner or pulse
+- Show spinner or pulse, always next to a status text; with reduced motion both stand still and the text carries the state
 - Suppress controls that should not be interactive
 - Preserve layout stability
 

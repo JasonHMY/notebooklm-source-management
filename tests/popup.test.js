@@ -65,7 +65,9 @@ describe('popup motion styles', () => {
         expect(css).toContain('--popup-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);');
         expect(css).toContain('--popup-ease-emphasized: cubic-bezier(0.2, 0.9, 0.25, 1);');
         expect(css).not.toContain('--popup-ease:');
-        expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+        const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+        expect(reduced).toMatch(/\.popup-switch-track::after \{\s+transition: none;/);
+        expect(css).not.toMatch(/\b1ms\b/);
     });
 
     it('keeps popup control transitions explicit', () => {

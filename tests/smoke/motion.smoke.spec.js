@@ -576,3 +576,93 @@ test('selected sources hidden by a search stay counted in the batch bar', async 
     });
     await page.close();
 }));
+
+test('reduced motion keeps color and short fades but nothing travels or loops', async () => {
+    const page = await openNotebook(12, 'still', { reducedMotion: 'reduce' });
+    const folderId = await addFolder(page, 'Alpha');
+    const result = await page.evaluate(async (groupId) => {
+        const root = document.querySelector('#sources-plus-root').shadowRoot;
+        const get = (selector) => root.querySelector(selector);
+        const travels = /^(all|transform|translate|scale|rotate|width|height|min-|max-|margin|padding|top|left|right|bottom|flex|grid|clip-path|filter|border-.*width)/;
+        const problems = new Set();
+        const toMs = (value) => parseFloat(value) * (value.trim().endsWith('ms') ? 1 : 1000);
+        const audit = (step) => {
+            root.querySelectorAll('*').forEach((element) => {
+                [null, '::before', '::after'].forEach((pseudo) => {
+                    const style = getComputedStyle(element, pseudo);
+                    if (pseudo && style.content === 'none') return;
+                    const durations = style.transitionDuration.split(',').map(toMs);
+                    style.transitionProperty.split(', ').forEach((property, index) => {
+                        const duration = durations[index % durations.length];
+                        if (duration > 150 || (duration > 0 && travels.test(property))) {
+                            problems.add(`${step} ${element.className}${pseudo || ''} ${property} ${duration}`);
+                        }
+                    });
+                });
+            });
+            root.getAnimations().forEach((animation) => {
+                const timing = animation.effect.getComputedTiming();
+                const moves = animation.effect.getKeyframes().some((frame) => (
+                    Object.keys(frame).some((name) => travels.test(name))
+                ));
+                if (timing.iterations !== 1 || timing.duration > 150 || timing.delay > 0 || moves) {
+                    problems.add(`${step} ${animation.animationName || animation.transitionProperty} ${timing.duration}`);
+                }
+            });
+        };
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        const spinner = document.createElement('div');
+        spinner.className = 'sp-spinner';
+        const loading = document.createElement('div');
+        loading.className = 'loading-source';
+        loading.innerHTML = '<div class="title-container"></div>';
+        get('.sp-container').append(spinner, loading);
+        audit('rest');
+
+        get('.sp-source-actions-button').click();
+        audit('menu open');
+        get('.sp-source-actions-button').click();
+        audit('menu close');
+
+        get('#sp-search-btn').click();
+        audit('search open');
+        const fieldAtOnce = get('.sp-search-container').getBoundingClientRect().width > 100;
+        get('#sp-search-close-btn').click();
+        audit('search close');
+        const fieldGone = !get('.sp-search-container').classList.contains('is-expanded');
+
+        get('#sp-batch-action-btn').click();
+        audit('batch open');
+        get('.sp-cancel-batch-btn').click();
+        audit('batch close');
+
+        const folder = get(`.group-container[data-group-id="${groupId}"]`);
+        const children = folder.querySelector('.group-children');
+        folder.querySelector('.sp-caret').click();
+        audit('folder close');
+        const closedHeight = children.getBoundingClientRect().height;
+        folder.querySelector('.sp-caret').click();
+        audit('folder open');
+        const openHeight = children.style.height;
+
+        get('#sp-manage-tags-btn').click();
+        await wait(60);
+        audit('dialog open');
+        get('.sp-folder-modal.visible .sp-modal-cancel')?.click();
+        audit('dialog close');
+        await wait(300);
+        return {
+            problems: Array.from(problems),
+            fieldAtOnce,
+            fieldGone,
+            closedHeight,
+            openHeight,
+            leftovers: root.querySelectorAll('.closing, .sp-batch-exit-layer').length
+        };
+    }, folderId);
+    expect(result).toEqual({
+        problems: [], fieldAtOnce: true, fieldGone: true, closedHeight: 0, openHeight: 'auto', leftovers: 0
+    });
+    await page.close();
+});

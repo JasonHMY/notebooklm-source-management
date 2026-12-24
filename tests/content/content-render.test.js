@@ -889,12 +889,9 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('--sp-ease-emphasized: cubic-bezier(0.2, 0.9, 0.25, 1);');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('--sp-ease-press: cubic-bezier(0.25, 1, 0.5, 1);');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@media (prefers-reduced-motion: reduce)');
-        // Reduced-motion must also zero out staggered delays — clamping duration to 1ms
-        // alone still leaves toolbar/search/import-item items appearing on an index-based delay.
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('animation-delay: 0ms !important;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('transition-delay: 0ms !important;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-tree-order-button:hover,');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-tree-order-button:active,');
+        // What really runs with reduced motion is measured in motion.smoke.spec.js.
+        expect(global.NSM_CONTENT_STYLE_TEXT).not.toMatch(/\b1ms\b/);
+        expect(global.NSM_CONTENT_STYLE_TEXT).not.toMatch(/animation-iteration-count/);
     });
 
     it('folds physical row geometry synchronously while keeping only opacity motion', () => {
@@ -962,8 +959,7 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-modal-item-enter');
         expect(modalItemEnter).toContain('animation: sp-modal-item-enter var(--sp-motion-medium) var(--sp-ease-emphasized) backwards;');
         expect(modalItemEnter).toContain('animation-delay: calc(var(--sp-modal-item-index, 0) * 24ms);');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-tag-manage-item,');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.source-item.selected-for-batch,');
+        expect(global.NSM_CONTENT_STYLE_TEXT).toMatch(/\.sp-native-label-import-item \{\s+animation: none;/);
     });
 
     it('keeps the batch cancel button unsqueezed', () => {
