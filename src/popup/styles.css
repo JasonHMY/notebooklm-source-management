@@ -35,13 +35,14 @@
     --popup-shadow-control: 0 6px 18px rgba(0, 0, 0, 0.08);
     --popup-shadow-action: 0 8px 20px rgba(0, 122, 255, 0.18);
     --popup-switch-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 0 1px rgba(0, 0, 0, 0.1);
-    --popup-motion-fast: 120ms;
+    --popup-hover-in: 120ms;
+    --popup-hover-out: 200ms;
+    --popup-press-in: 80ms;
     --popup-motion-base: 180ms;
     --popup-motion-medium: 240ms;
     --popup-motion-slow: 320ms;
     --popup-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
     --popup-ease-emphasized: cubic-bezier(0.2, 0.9, 0.25, 1);
-    --popup-ease-press: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -260,10 +261,10 @@ body {
     font-weight: 650;
     line-height: 1.25;
     transition:
-        background-color var(--popup-motion-base) var(--popup-ease-standard),
-        border-color var(--popup-motion-base) var(--popup-ease-standard),
-        color var(--popup-motion-base) var(--popup-ease-standard),
-        opacity var(--popup-motion-base) var(--popup-ease-standard);
+        background-color var(--popup-hover-out) var(--popup-ease-standard),
+        border-color var(--popup-hover-out) var(--popup-ease-standard),
+        color var(--popup-hover-out) var(--popup-ease-standard),
+        opacity var(--popup-hover-out) var(--popup-ease-standard);
 }
 
 .popup-source-view-button[aria-pressed="true"] {
@@ -274,6 +275,7 @@ body {
 
 .popup-source-view-button:hover:not(:disabled) {
     background: var(--popup-surface-hover);
+    transition-duration: var(--popup-hover-in);
 }
 
 .popup-source-view-button[aria-pressed="true"]:hover:not(:disabled) {
@@ -408,21 +410,19 @@ body {
     overflow-wrap: anywhere;
     text-align: center;
     transition:
-        background-color var(--popup-motion-base) var(--popup-ease-standard),
-        border-color var(--popup-motion-base) var(--popup-ease-standard),
-        box-shadow var(--popup-motion-base) var(--popup-ease-standard),
-        opacity var(--popup-motion-base) var(--popup-ease-standard),
-        transform var(--popup-motion-fast) var(--popup-ease-press);
+        background-color var(--popup-hover-out) var(--popup-ease-standard),
+        border-color var(--popup-hover-out) var(--popup-ease-standard),
+        opacity var(--popup-hover-out) var(--popup-ease-standard);
 }
 
 .popup-button:hover:not(:disabled) {
     background: var(--popup-accent-hover);
-    transform: scale(1.02);
+    transition-duration: var(--popup-hover-in);
 }
 
 .popup-button:active:not(:disabled) {
     background: var(--popup-accent-active);
-    transform: scale(0.98);
+    transition-duration: var(--popup-press-in);
 }
 
 .popup-button:focus-visible {
@@ -446,7 +446,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
     :root {
-        --popup-motion-fast: 1ms;
         --popup-motion-base: 1ms;
         --popup-motion-medium: 1ms;
         --popup-motion-slow: 1ms;

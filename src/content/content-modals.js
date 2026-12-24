@@ -187,12 +187,6 @@
         const setDeveloperModeEnabled = typeof deps.setDeveloperModeEnabled === 'function'
             ? deps.setDeveloperModeEnabled
             : () => Promise.resolve(false);
-        const getHoverSpotlightEnabled = typeof deps.getHoverSpotlightEnabled === 'function'
-            ? deps.getHoverSpotlightEnabled
-            : () => true;
-        const setHoverSpotlightEnabled = typeof deps.setHoverSpotlightEnabled === 'function'
-            ? deps.setHoverSpotlightEnabled
-            : () => Promise.resolve(true);
         const getDragMode = typeof deps.getDragMode === 'function'
             ? deps.getDragMode
             : () => 'classic';
@@ -601,8 +595,6 @@
                 setVisibleQuickViewKinds,
                 getDeveloperModeEnabled,
                 setDeveloperModeEnabled,
-                getHoverSpotlightEnabled,
-                setHoverSpotlightEnabled,
                 getDragMode,
                 setDragMode,
                 clearDeveloperLogs,

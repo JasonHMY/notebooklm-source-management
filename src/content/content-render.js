@@ -193,7 +193,6 @@
         const DEFAULT_SOURCE_WINDOW_OVERSCAN = 20;
         const DEFAULT_SOURCE_WINDOW_ROW_HEIGHT = 44;
         const DEFAULT_SOURCE_WINDOW_VIEWPORT_HEIGHT = 600;
-        const SPOTLIGHT_SURFACE_SELECTOR = '.sp-spotlight-surface';
         const TREE_ORDER_DIRECTIONS = [
             { direction: 'up', icon: 'arrow_upward', labelKey: 'ui_tree_order_up' },
             { direction: 'down', icon: 'arrow_downward', labelKey: 'ui_tree_order_down' },
@@ -671,104 +670,6 @@
             if (!Array.isArray(value)) return [...QUICK_VIEW_BUTTON_KINDS];
             const requestedKinds = new Set(value.map((kind) => String(kind || '').trim().toLowerCase()));
             return QUICK_VIEW_BUTTON_KINDS.filter((kind) => requestedKinds.has(kind));
-        }
-
-        function setElementStyleProperty(element, name, value) {
-            if (!element || !element.style) return;
-            if (typeof element.style.setProperty === 'function') {
-                element.style.setProperty(name, value);
-                return;
-            }
-            element.style[name] = value;
-        }
-
-        function removeElementStyleProperty(element, name) {
-            if (!element || !element.style) return;
-            if (typeof element.style.removeProperty === 'function') {
-                element.style.removeProperty(name);
-                return;
-            }
-            delete element.style[name];
-        }
-
-        function clearSpotlightSurface(surface) {
-            if (!surface) return null;
-            if (surface.classList && typeof surface.classList.remove === 'function') {
-                surface.classList.remove('is-spotlight-active');
-            }
-            removeElementStyleProperty(surface, '--sp-spotlight-x');
-            removeElementStyleProperty(surface, '--sp-spotlight-y');
-            return surface;
-        }
-
-        function resolveSpotlightSurface(target) {
-            if (!target) return null;
-            if (typeof target.closest === 'function') {
-                return target.closest(SPOTLIGHT_SURFACE_SELECTOR);
-            }
-            return null;
-        }
-
-        function updateSpotlightSurfaceFromPointer(surface, event) {
-            if (!surface || !event || typeof surface.getBoundingClientRect !== 'function') return null;
-
-            const rect = surface.getBoundingClientRect();
-            const x = Math.max(0, Math.min(rect.width || 0, Number(event.clientX) - rect.left));
-            const y = Math.max(0, Math.min(rect.height || 0, Number(event.clientY) - rect.top));
-
-            setElementStyleProperty(surface, '--sp-spotlight-x', `${Math.round(x)}px`);
-            setElementStyleProperty(surface, '--sp-spotlight-y', `${Math.round(y)}px`);
-            if (surface.classList && typeof surface.classList.add === 'function') {
-                surface.classList.add('is-spotlight-active');
-            }
-            return surface;
-        }
-
-        function handleSpotlightPointerMove(event, listContainer) {
-            if (!listContainer) return null;
-            // When the hover-spotlight appearance preference is off, the surface ::before is
-            // display:none, so skip the per-move getBoundingClientRect + custom-property writes
-            // entirely (zero visual effect for opted-out users).
-            const spotlightHost = getShadowRoot()?.host;
-            if (spotlightHost && spotlightHost.classList && spotlightHost.classList.contains('sp-appearance-no-spotlight')) {
-                return null;
-            }
-            const surface = resolveSpotlightSurface(event?.target);
-            const previousSurface = listContainer.__spActiveSpotlightSurface || null;
-
-            if (!surface) {
-                clearSpotlightSurface(previousSurface);
-                listContainer.__spActiveSpotlightSurface = null;
-                return null;
-            }
-
-            if (previousSurface && previousSurface !== surface) {
-                clearSpotlightSurface(previousSurface);
-            }
-
-            listContainer.__spActiveSpotlightSurface = surface;
-            return updateSpotlightSurfaceFromPointer(surface, event);
-        }
-
-        function handleSpotlightPointerLeave(event, listContainer) {
-            if (!listContainer) return null;
-            const previousSurface = listContainer.__spActiveSpotlightSurface || null;
-            listContainer.__spActiveSpotlightSurface = null;
-            return clearSpotlightSurface(previousSurface);
-        }
-
-        function bindSpotlightPointerTracking(listContainer) {
-            if (
-                !listContainer ||
-                listContainer.__spSpotlightTrackingBound ||
-                typeof listContainer.addEventListener !== 'function'
-            ) {
-                return;
-            }
-
-            listContainer.addEventListener('pointermove', (event) => handleSpotlightPointerMove(event, listContainer));
-            listContainer.addEventListener('pointerleave', (event) => handleSpotlightPointerLeave(event, listContainer));
-            listContainer.__spSpotlightTrackingBound = true;
         }
 
         function getNormalizedSearchQuery(state) {
@@ -1785,7 +1686,6 @@
                 }
             }
             bindSourceIconFallbackDelegation(listContainer);
-            bindSpotlightPointerTracking(listContainer);
             bindSourceWindowingScroll(listContainer);
             updateEstimatedSourceWindowRowHeight(listContainer);
             syncActiveSourceActionMenuState();
@@ -2258,7 +2158,7 @@
                 const sourceDragInstructionsId = `sp-drag-source-instructions-${materializedSourceCount}`;
 
                 return el('div', {
-                    className: 'source-item sp-spotlight-surface' + extraClasses,
+                    className: 'source-item' + extraClasses,
                     role: 'listitem',
                     'aria-label': sourcePath,
                     'aria-posinset': sourceWindowOrdinal >= 0
@@ -2525,7 +2425,7 @@
                     },
                     style: `--sp-tree-indent:${Math.min(level, MAX_VISIBLE_TREE_INDENT_LEVEL) * TREE_INDENT_STEP_PX}px;`
                 }, [
-                    el('div', { className: 'group-header sp-spotlight-surface', draggable: 'false', dataset: { dragType: 'group', groupId: group.id } }, [
+                    el('div', { className: 'group-header', draggable: 'false', dataset: { dragType: 'group', groupId: group.id } }, [
                         el('button', {
                             type: 'button',
                             className: 'sp-drag-handle',
@@ -3104,11 +3004,6 @@
             collectBatchCountSnapshot,
             animateBatchCountElement,
             animateBatchCountChanges,
-            clearSpotlightSurface,
-            updateSpotlightSurfaceFromPointer,
-            handleSpotlightPointerMove,
-            handleSpotlightPointerLeave,
-            bindSpotlightPointerTracking,
             getNormalizedSearchQuery,
             createHighlightedTextChildren,
             updateSearchResultCount,

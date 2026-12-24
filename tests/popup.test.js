@@ -56,13 +56,14 @@ describe('popup motion styles', () => {
     it('uses unified popup motion tokens and reduced motion handling', () => {
         const css = fs.readFileSync(path.join(__dirname, '../src/popup/styles.css'), 'utf8');
 
-        expect(css).toContain('--popup-motion-fast: 120ms;');
+        expect(css).toContain('--popup-hover-in: 120ms;');
+        expect(css).toContain('--popup-hover-out: 200ms;');
+        expect(css).toContain('--popup-press-in: 80ms;');
         expect(css).toContain('--popup-motion-base: 180ms;');
         expect(css).toContain('--popup-motion-medium: 240ms;');
         expect(css).toContain('--popup-motion-slow: 320ms;');
         expect(css).toContain('--popup-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);');
         expect(css).toContain('--popup-ease-emphasized: cubic-bezier(0.2, 0.9, 0.25, 1);');
-        expect(css).toContain('--popup-ease-press: cubic-bezier(0.25, 1, 0.5, 1);');
         expect(css).not.toContain('--popup-ease:');
         expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     });
@@ -74,15 +75,19 @@ describe('popup motion styles', () => {
 
         expect(switchTrack).toContain('var(--popup-motion-base)');
         expect(switchTrack).not.toContain('transition: all');
-        expect(popupButton).toContain('var(--popup-motion-fast)');
+        expect(popupButton).toContain('var(--popup-hover-out)');
         expect(popupButton).not.toContain('transition: all');
     });
 
-    it('keeps popup hover feedback as subtle scale without vertical lift', () => {
+    it('limits popup hover and press feedback to surface color', () => {
         const css = fs.readFileSync(path.join(__dirname, '../src/popup/styles.css'), 'utf8');
         const popupButtonHover = extractCssBlock(css, '.popup-button:hover:not(:disabled) {');
 
-        expect(popupButtonHover).toContain('transform: scale(1.02);');
+        const popupButtonPress = extractCssBlock(css, '.popup-button:active:not(:disabled) {');
+
+        expect(popupButtonHover).toContain('background: var(--popup-accent-hover);');
+        expect(popupButtonPress).toContain('background: var(--popup-accent-active);');
+        expect(css).not.toContain('scale(');
         expect(css).not.toContain('translateY(-1px)');
     });
 

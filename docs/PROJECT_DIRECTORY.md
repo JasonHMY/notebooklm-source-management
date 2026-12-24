@@ -606,14 +606,11 @@ manifest.json
 ├── 外观偏好（appearance customization）
 │   ├── 负责
 │   │   ├── 设置 modal「外观自定义」分区渲染
-│   │   ├── hoverSpotlightEnabled runtime 状态与 setter
-│   │   ├── host class 应用（`sp-appearance-no-spotlight`）
+│   │   ├── hoverSpotlightEnabled 只保留存储字段与归一化，界面已不使用
 │   │   └── appearance 偏好持久化与深合并
 │   ├── 先看
 │   │   ├── src/content/content-modal-settings.js（section 渲染）
-│   │   ├── src/content/content-preferences.js（runtime state + setter + rollback）
-│   │   ├── src/content/content-style-text.js（`:host(.sp-appearance-no-spotlight)` 规则）
-│   │   └── src/content/index.js（`applyAppearancePreferencesToHost()`）
+│   │   └── src/content/content-preferences.js（runtime state + setter + rollback）
 │   ├── storage 字段
 │   │   └── PREFERENCES_KEY.appearance.hoverSpotlightEnabled
 │   └── 测试

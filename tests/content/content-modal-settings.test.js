@@ -109,8 +109,6 @@ function createDeps(overrides = {}) {
         setVisibleQuickViewKinds: jest.fn(() => Promise.resolve()),
         getDeveloperModeEnabled: jest.fn(() => false),
         setDeveloperModeEnabled: jest.fn(() => Promise.resolve(false)),
-        getHoverSpotlightEnabled: jest.fn(() => true),
-        setHoverSpotlightEnabled: jest.fn(() => Promise.resolve(true)),
         getDragMode: jest.fn(() => 'classic'),
         setDragMode: jest.fn(() => Promise.resolve('classic')),
         clearDeveloperLogs: jest.fn(() => Promise.resolve(false)),
@@ -515,58 +513,6 @@ describe('content modal settings', () => {
     });
 
     describe('appearance settings section', () => {
-        it('renders the appearance section with a hover spotlight toggle', () => {
-            const deps = createDeps();
-            const helper = createContentModalSettings(deps);
-            helper.renderSettingsModal();
-            const shadowRoot = deps.getShadowRoot();
-            expect(shadowRoot.querySelector('.sp-settings-appearance-section')).toBeTruthy();
-            expect(shadowRoot.querySelector('.sp-settings-appearance-hover-spotlight-toggle')).toBeTruthy();
-        });
-
-        it('initial checkbox checked state mirrors getHoverSpotlightEnabled', () => {
-            const deps = createDeps({ getHoverSpotlightEnabled: () => false });
-            const helper = createContentModalSettings(deps);
-            helper.renderSettingsModal();
-            const shadowRoot = deps.getShadowRoot();
-            const toggle = shadowRoot.querySelector('.sp-settings-appearance-hover-spotlight-toggle');
-            expect(toggle.attrs.checked).toBe(false);
-        });
-
-        it('toggling the checkbox invokes setHoverSpotlightEnabled with the new value', async () => {
-            const setHoverSpotlightEnabled = jest.fn(() => Promise.resolve(false));
-            const deps = createDeps({ setHoverSpotlightEnabled });
-            const helper = createContentModalSettings(deps);
-            helper.renderSettingsModal();
-            const shadowRoot = deps.getShadowRoot();
-            const toggle = shadowRoot.querySelector('.sp-settings-appearance-hover-spotlight-toggle');
-            toggle.attrs.checked = false;
-            toggle.listeners.change.forEach((handler) => handler({ target: toggle }));
-            await Promise.resolve();
-            expect(setHoverSpotlightEnabled).toHaveBeenCalledWith(false);
-        });
-
-        it('rolls back checkbox and shows an inline error when setter rejects', async () => {
-            const setHoverSpotlightEnabled = jest.fn(() => Promise.reject(new Error('boom')));
-            const showToast = jest.fn();
-            const deps = createDeps({ setHoverSpotlightEnabled, showToast });
-            const helper = createContentModalSettings(deps);
-            helper.renderSettingsModal();
-            const shadowRoot = deps.getShadowRoot();
-            const toggle = shadowRoot.querySelector('.sp-settings-appearance-hover-spotlight-toggle');
-            const originalChecked = toggle.attrs.checked;
-            toggle.attrs.checked = !originalChecked;
-            toggle.listeners.change.forEach((handler) => handler({ target: toggle }));
-            await Promise.resolve();
-            await Promise.resolve();
-            expect(toggle.attrs.checked).toBe(originalChecked);
-            const status = shadowRoot.querySelector('.sp-settings-action-status');
-            expect(status.textContent).toBe('ui_settings_appearance_hover_spotlight_failed');
-            expect(status.hidden).toBe(false);
-            expect(status.attrs['aria-live']).toBe('assertive');
-            expect(showToast).not.toHaveBeenCalled();
-        });
-
         it('renders a drag-mode (reflow Beta) toggle in the appearance section', () => {
             const deps = createDeps();
             const helper = createContentModalSettings(deps);
@@ -649,37 +595,37 @@ describe('content modal settings', () => {
 
     describe('settings inline status visibility (frosted modal)', () => {
         it('shows success inline while the settings modal is open', async () => {
-            const setHoverSpotlightEnabled = jest.fn(() => Promise.resolve(true));
+            const setDragMode = jest.fn(() => Promise.resolve(true));
             const showToast = jest.fn();
-            const deps = createDeps({ setHoverSpotlightEnabled, showToast });
+            const deps = createDeps({ setDragMode, showToast });
             const helper = createContentModalSettings(deps);
             helper.renderSettingsModal();
             const shadowRoot = deps.getShadowRoot();
-            const toggle = shadowRoot.querySelector('.sp-settings-appearance-hover-spotlight-toggle');
+            const toggle = shadowRoot.querySelector('.sp-settings-drag-mode-toggle');
             toggle.listeners.change.forEach((handler) => handler({ target: toggle }));
             await Promise.resolve();
             await Promise.resolve();
-            expect(setHoverSpotlightEnabled).toHaveBeenCalled();
+            expect(setDragMode).toHaveBeenCalled();
             expect(showToast).not.toHaveBeenCalled();
             const status = shadowRoot.querySelector('.sp-settings-action-status');
-            expect(status.textContent).toBe('ui_settings_appearance_hover_spotlight_disabled');
+            expect(status.textContent).toBe('ui_settings_drag_mode_disabled');
             expect(status.hidden).toBe(false);
             expect(status.attrs['aria-live']).toBe('polite');
         });
 
         it('shows failures inline while settings is open', async () => {
-            const setHoverSpotlightEnabled = jest.fn(() => Promise.reject(new Error('boom')));
+            const setDragMode = jest.fn(() => Promise.reject(new Error('boom')));
             const showToast = jest.fn();
-            const deps = createDeps({ setHoverSpotlightEnabled, showToast });
+            const deps = createDeps({ setDragMode, showToast });
             const helper = createContentModalSettings(deps);
             helper.renderSettingsModal();
             const shadowRoot = deps.getShadowRoot();
-            const toggle = shadowRoot.querySelector('.sp-settings-appearance-hover-spotlight-toggle');
+            const toggle = shadowRoot.querySelector('.sp-settings-drag-mode-toggle');
             toggle.listeners.change.forEach((handler) => handler({ target: toggle }));
             await Promise.resolve();
             await Promise.resolve();
             const status = shadowRoot.querySelector('.sp-settings-action-status');
-            expect(status.textContent).toBe('ui_settings_appearance_hover_spotlight_failed');
+            expect(status.textContent).toBe('ui_settings_drag_mode_failed');
             expect(status.hidden).toBe(false);
             expect(status.attrs['aria-live']).toBe('assertive');
             expect(showToast).not.toHaveBeenCalled();
@@ -687,16 +633,14 @@ describe('content modal settings', () => {
     });
 
     describe('appearance settings standardization', () => {
-        it('wraps both appearance toggles in sp-toggle-switch with sp-group-toggle-checkbox inputs', () => {
+        it('wraps the appearance toggle in sp-toggle-switch with sp-group-toggle-checkbox inputs', () => {
             const deps = createDeps();
             const { renderSettingsModal } = createContentModalSettings(deps);
             renderSettingsModal();
             const shadowRoot = deps.getShadowRoot();
             const appearance = shadowRoot.querySelector('.sp-settings-appearance-section');
-            expect(appearance.querySelectorAll('.sp-toggle-switch').length).toBe(2);
-            expect(appearance.querySelectorAll('.sp-toggle-slider').length).toBe(2);
-            const hover = shadowRoot.querySelector('.sp-settings-appearance-hover-spotlight-toggle');
-            expect(String(hover.className).split(/\s+/)).toContain('sp-group-toggle-checkbox');
+            expect(appearance.querySelectorAll('.sp-toggle-switch').length).toBe(1);
+            expect(appearance.querySelectorAll('.sp-toggle-slider').length).toBe(1);
             const drag = shadowRoot.querySelector('.sp-settings-drag-mode-toggle');
             expect(String(drag.className).split(/\s+/)).toContain('sp-group-toggle-checkbox');
         });
@@ -707,10 +651,9 @@ describe('content modal settings', () => {
             renderSettingsModal();
             const shadowRoot = deps.getShadowRoot();
             const appearance = shadowRoot.querySelector('.sp-settings-appearance-section');
-            expect(appearance.querySelectorAll('.sp-settings-preference-row').length).toBe(2);
+            expect(appearance.querySelectorAll('.sp-settings-preference-row').length).toBe(1);
             expect(shadowRoot.querySelector('.sp-settings-appearance-body')).toBeNull();
             expect(shadowRoot.querySelector('.sp-settings-drag-mode-body')).toBeNull();
-            expect(deps.getMessage).toHaveBeenCalledWith('ui_settings_appearance_hover_spotlight_body');
             expect(deps.getMessage).toHaveBeenCalledWith('ui_settings_drag_mode_body');
         });
     });

@@ -284,3 +284,33 @@ test('a quick view shifts the rows that stay and only fades the others', async (
     expect((await page.evaluate(() => window.settle())).leftovers).toBe(0);
     await page.close();
 });
+
+test('rows and buttons change only their surface on hover and press', async () => {
+    const page = await openNotebook(8, 'hover');
+    const read = (selector) => page.evaluate((target) => {
+        const element = document.querySelector('#sources-plus-root').shadowRoot.querySelector(target);
+        element.getAnimations().forEach((animation) => animation.finish());
+        const { backgroundColor, transform, boxShadow, transitionDelay } = getComputedStyle(element);
+        return { backgroundColor, transform, boxShadow, delayed: /[1-9]/.test(transitionDelay) };
+    }, selector);
+    const pressPoint = { '.source-item': '.source-title-text' };
+    for (const selector of ['.source-item', '#sp-new-group-btn', '#sp-undo-btn', '.sp-source-actions-button', '.sp-quick-view-btn[data-quick-view-kind="disabled"]']) {
+        await page.mouse.move(1, 1);
+        const target = page.locator(pressPoint[selector] || selector).first();
+        if (await target.isDisabled()) continue;
+        const rest = await read(selector);
+        await target.hover();
+        const hover = await read(selector);
+        await page.mouse.down();
+        const press = await read(selector);
+        await page.mouse.move(1, 1);
+        await page.mouse.up();
+        for (const state of [hover, press]) {
+            expect([selector, state.transform, state.boxShadow, state.delayed])
+                .toEqual([selector, 'none', rest.boxShadow, false]);
+        }
+        expect([selector, hover.backgroundColor === rest.backgroundColor]).toEqual([selector, false]);
+        expect([selector, press.backgroundColor === hover.backgroundColor]).toEqual([selector, false]);
+    }
+    await page.close();
+});

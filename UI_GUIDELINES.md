@@ -327,7 +327,6 @@ Easing tokens:
 
 Use `standard` for:
 
-- Hover transitions
 - Color and border changes
 - Small opacity changes
 
@@ -340,21 +339,21 @@ Use `emphasized` for:
 
 Use `press` for:
 
-- Button press/release scale feedback
 - Checkbox checkmark drawing
-- Small tactile icon feedback
 
 Current duration tokens:
 
-- `120ms`: quick press and icon feedback
-- `180ms`: base hover, border, background, and opacity feedback
+- `--sp-hover-in` `120ms` / `--sp-hover-out` `200ms`: pointer enters / leaves a surface
+- `--sp-press-in` `80ms`: press
+- `120ms`: small state icons
+- `180ms`: border, background, and opacity changes that are not hover
 - `240ms`: medium reveal and checkbox feedback
 - `320ms`: slower modal, shell, and route-level transitions
 
 Rules:
 
 - Use the motion tokens instead of raw durations for new UI.
-- Use `standard` for most state changes, `emphasized` for reveal/entry, and `press` for tactile scale.
+- Use `standard` for most state changes, and `emphasized` for reveal/entry. No transition on focus rings, menu highlight, or text input.
 - Avoid raw `ease-in-out` or ad hoc cubic curves.
 - `linear` is allowed for true continuous indicators such as spinners and progress loops.
 
@@ -497,8 +496,8 @@ Canonical style:
 Feedback:
 
 - Hover: brighter surface + stronger border
-- Active: `scale(0.98)`
-- Hover feedback should not use decorative sweep or glare pseudo-elements; keep the state change to surface, border, and subtle scale.
+- Active: `--sp-bg-button-active`
+- No scale, shadow, glow, or sweep on hover or press.
 
 Use for:
 
@@ -521,8 +520,8 @@ Canonical style:
 - Radius: `8px`
 - No border
 - Default secondary text color
-- Hover: hover-surface background + `scale(1.06)`
-- Active: `scale(0.95)`
+- Hover: hover-surface background
+- Active: `--sp-bg-press`
 
 Use for:
 
@@ -556,13 +555,12 @@ Shared traits:
 Feedback:
 
 - Hover: hover-surface background
-- Hover scale: `1.06`
-- Active scale: `0.95`
+- Active: `--sp-bg-press` (delete: `--sp-delete-press-bg`)
 
 Special behavior:
 
 - Source action button defaults to partial opacity and becomes fully visible on row hover.
-- Group secondary actions stay hidden until hover and reveal with opacity + translate + scale.
+- Group secondary actions stay hidden until hover and fade in.
 - Precise-order group buttons live in `.sp-tree-order-controls`, reuse this 24×24 family, and reveal as one compact cluster on hover or `:focus-within`.
 - Delete hover uses red tint and danger color.
 - Isolate active state uses accent tint.
@@ -581,8 +579,8 @@ Popup uses a separate CTA style:
 - Radius `12px`
 - Solid accent fill from `--popup-accent`
 - Action shadow from `--popup-shadow-action`
-- Hover: accent hover color + `scale(1.02)`
-- Active: accent active color + `scale(0.98)`
+- Hover: accent hover color
+- Active: accent active color
 - Disabled: wait cursor, reduced opacity, no transform
 
 Rules:
@@ -676,9 +674,9 @@ Structure:
 
 Feedback:
 
-- Hover: `scale(1.01)`, background hover tint, hover shadow, elevated z-index
-- Active: `scale(0.995)`
-- Hover should feel lifted, not shoved sideways
+- Hover: background tint only, and only for a precise pointer
+- Active: `--sp-bg-press`, except while a button inside the row is pressed
+- Rows move, scale, or cast a shadow only once a drag has really started
 
 State variants:
 
@@ -721,7 +719,7 @@ Group header contents:
 
 Feedback:
 
-- Same lift behavior as row hover
+- Same surface feedback as source rows
 - Caret rotates on collapse
 - Child tree line turns accent on group hover
 
@@ -873,7 +871,7 @@ Canonical style:
 
 Feedback:
 
-- Hover: menu row tint + slight `scale(1.02)` lift (keyboard focus, not hover, shifts the row `translateX(2px)`)
+- Hover and keyboard focus: menu row tint, without a transition
 - Icons brighten with hover
 
 Rules:
@@ -1177,16 +1175,13 @@ Use this as the default state matrix.
 
 ### Hover
 
-- Slight background tint
-- Small scale or reveal
-- No large travel distance
-- No dramatic bounce
+- Background tint only (120ms in, 200ms out), for precise pointers
+- Hidden row actions may fade in; nothing moves or scales
 
 ### Active / pressed
 
-- Scale down slightly
-- Keep duration short
-- Do not combine with large positional movement
+- Deeper background from the first frame (80ms)
+- No scale or movement
 
 ### Focus
 
@@ -1196,7 +1191,7 @@ Use this as the default state matrix.
 ### Disabled
 
 - Lower opacity
-- Remove misleading hover transforms
+- Remove misleading hover feedback
 - Use not-allowed cursor only when appropriate
 
 ### Loading
@@ -1289,9 +1284,9 @@ For future work:
 ## 20. Appearance Preferences Namespace
 
 `PREFERENCES_KEY.appearance.*` 是纯视觉开关的命名空间。当前包含：
-- `hoverSpotlightEnabled` — source/group header 悬浮蓝色光晕开关
+- `hoverSpotlightEnabled` — 已停用：光晕和设置里的开关都已去掉，字段照旧保存和归一化，不影响界面
 
-新增视觉开关请放在该命名空间下，遵守：默认值保留当前已发布行为，归一化只在严格 `false` 时关闭。CSS gate 通过给 `#sources-plus-root` shadow host 加/移 `sp-appearance-*` class 实现。
+新增视觉开关请放在该命名空间下，遵守：默认值保留当前已发布行为，归一化只在严格 `false` 时关闭。CSS gate 通过给 `#sources-plus-root` shadow host 加/移 `sp-appearance-*` class 实现（目前没有在用的）。
 
 ## 21. Recommended PR Checklist for UI Work
 

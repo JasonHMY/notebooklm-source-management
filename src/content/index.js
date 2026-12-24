@@ -575,8 +575,6 @@
     const {
         getDeveloperModeEnabled,
         setDeveloperModeEnabled: persistDeveloperModeEnabled,
-        getHoverSpotlightEnabled,
-        setHoverSpotlightEnabled,
         getDragMode,
         setDragMode,
         getPreferencesLoadStatus,
@@ -908,12 +906,6 @@
         getDiagnosticsText: (...args) => getDiagnosticsText(...args),
         getDeveloperModeEnabled: (...args) => getDeveloperModeEnabled(...args),
         setDeveloperModeEnabled: (...args) => setDeveloperModeEnabled(...args),
-        getHoverSpotlightEnabled,
-        setHoverSpotlightEnabled: async (enabled) => {
-            const result = await setHoverSpotlightEnabled(enabled);
-            applyAppearancePreferencesToHost();
-            return result;
-        },
         getDragMode,
         setDragMode: (mode) => applyDragModeChange(mode),
         markWelcomeOnboardingSeen: () => markWelcomeOnboardingSeen(),
@@ -1447,11 +1439,6 @@
         collectBatchCountSnapshot,
         animateBatchCountElement,
         animateBatchCountChanges,
-        clearSpotlightSurface,
-        updateSpotlightSurfaceFromPointer,
-        handleSpotlightPointerMove,
-        handleSpotlightPointerLeave,
-        bindSpotlightPointerTracking,
         getNormalizedSearchQuery,
         createHighlightedTextChildren,
         collectSearchExpandedGroupIds,
@@ -2565,15 +2552,6 @@
             : null;
     }
 
-    function applyAppearancePreferencesToHost() {
-        if (!extensionHost || !extensionHost.classList) return;
-        if (getHoverSpotlightEnabled()) {
-            extensionHost.classList.remove('sp-appearance-no-spotlight');
-        } else {
-            extensionHost.classList.add('sp-appearance-no-spotlight');
-        }
-    }
-
     function isClassicPlacementInstanceLive(expectedProjectId, instanceToken, boundState = null) {
         if (
             !expectedProjectId
@@ -2920,7 +2898,6 @@
                     ) {
                         return null;
                     }
-                    applyAppearancePreferencesToHost();
                     refreshLocalizedStaticUi();
                     return getDeveloperModeEnabled();
                 })
@@ -6810,7 +6787,6 @@
         const initialDisplayViewInfo = getSourceDisplayViewInfo(sourcePanel, initialSourceViewInfo);
         extensionHost = extensionRoot;
         shadowRoot = extensionRoot.attachShadow({ mode: 'open' });
-        applyAppearancePreferencesToHost();
         managerStatusReason = 'manager_not_ready';
         const style = document.createElement('style');
         style.textContent = contentStyleText;
@@ -7360,11 +7336,6 @@
             _collectBatchCountSnapshotForTest: collectBatchCountSnapshot,
             _animateBatchCountElementForTest: animateBatchCountElement,
             _animateBatchCountChangesForTest: animateBatchCountChanges,
-            _clearSpotlightSurfaceForTest: clearSpotlightSurface,
-            _updateSpotlightSurfaceFromPointerForTest: updateSpotlightSurfaceFromPointer,
-            _handleSpotlightPointerMoveForTest: handleSpotlightPointerMove,
-            _handleSpotlightPointerLeaveForTest: handleSpotlightPointerLeave,
-            _bindSpotlightPointerTrackingForTest: bindSpotlightPointerTracking,
             _getNormalizedSearchQueryForTest: getNormalizedSearchQuery,
             _createHighlightedTextChildrenForTest: createHighlightedTextChildren,
             _collectSearchExpandedGroupIdsForTest: collectSearchExpandedGroupIds,

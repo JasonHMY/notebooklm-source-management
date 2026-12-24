@@ -841,17 +841,17 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-sr-only {');
         expect(extractCssBlock(
             global.NSM_CONTENT_STYLE_TEXT,
-            '.group-header.sp-spotlight-surface > .sp-tree-order-controls {'
+            '.group-header > .sp-tree-order-controls {'
         )).toContain('position: absolute;');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain(
-            '.group-header.sp-spotlight-surface > .sp-tree-order-controls {'
+            '.group-header > .sp-tree-order-controls {'
         );
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain(
             '#sources-list.sp-drag-active .sp-tree-order-controls {'
         );
         expect(extractCssBlock(
             global.NSM_CONTENT_STYLE_TEXT,
-            '.group-header.sp-spotlight-surface > .sp-tree-order-controls {'
+            '.group-header > .sp-tree-order-controls {'
         )).not.toContain('max-height');
     });
 
@@ -973,25 +973,6 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.source-item.selected-for-batch,');
     });
 
-    it('defines spotlight and glow motion without decorative hover glare or vertical lift', () => {
-        jest.resetModules();
-        require('../../src/content/content-style-text.js');
-
-        const spotlight = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item.sp-spotlight-surface::before,');
-        const batchActionBar = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-batch-action-bar {');
-        const dangerDelete = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-delete-button:hover {');
-        const dangerConfirm = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-confirm-delete-btn:hover {');
-
-        expect(spotlight).toContain('radial-gradient(');
-        expect(spotlight).toContain('circle at var(--sp-spotlight-x, 50%) var(--sp-spotlight-y, 50%)');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-glare-hover::after {')).toBe('');
-        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('.sp-glare-hover:hover::after');
-        expect(batchActionBar).toContain('0 0 18px var(--sp-batch-glow)');
-        expect(dangerDelete).toContain('var(--sp-danger-glow)');
-        expect(dangerConfirm).toContain('var(--sp-danger-glow)');
-        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('translateY(-1px)');
-    });
-
     it('defines count-up number styling and keeps the batch cancel button unsqueezed', () => {
         jest.resetModules();
         require('../../src/content/content-style-text.js');
@@ -1075,19 +1056,26 @@ describe('manager shell structure', () => {
         expect(statusBlock).toContain('max-width: 240px;');
     });
 
-    it('keeps hover feedback as subtle scale without vertical lift', () => {
+    it('limits hover and press feedback to surface color', () => {
         jest.resetModules();
         require('../../src/content/content-style-text.js');
+        const css = global.NSM_CONTENT_STYLE_TEXT;
 
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-button:hover {')).toContain('transform: scale(1.02);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item:hover, .group-header:hover {')).toContain('transform: scale(1.01);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-source-actions-menu-item:hover {')).toContain('transform: scale(1.02);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-folder-option:hover,')).toContain('transform: scale(1.02);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-tag-option:hover,')).toContain('transform: scale(1.01);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-modal-cancel:hover {')).toContain('transform: scale(1.02);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-button::after {')).toBe('');
-        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('.sp-button:hover::after');
-        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('translateY(-1px)');
+        const feedbackRules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+            .filter(([, selector]) => /:hover|:active/.test(selector));
+        expect(feedbackRules.length).toBeGreaterThan(30);
+        feedbackRules.forEach(([, selector, body]) => {
+            const label = selector.trim();
+            expect([label, /scale\(|translate/.test(body)]).toEqual([label, false]);
+            expect([label, /shadow-hover-item|glow/.test(body)]).toEqual([label, false]);
+        });
+        expect(css).not.toContain('radial-gradient(');
+        expect(css).not.toContain('sp-spotlight');
+        expect(css).toContain('@media (hover: hover) and (pointer: fine)');
+        expect(extractCssBlock(css, '.sp-button:active {')).toContain('var(--sp-bg-button-active)');
+        expect(extractCssBlock(css, '.sp-icon-button:active {')).toContain('var(--sp-bg-press)');
+        // Real dragging keeps its own feedback.
+        expect(css).toContain('scale(1.025)');
     });
 
     it('includes compact native label view styles', () => {
@@ -1243,25 +1231,6 @@ describe('batch count and source menu motion rendering', () => {
         const inactive = renderOnceWithBatchMode(false);
         expect(inactive.attrs['aria-pressed']).toBe('false');
         expect(inactive.classList.contains('is-active')).toBe(false);
-    });
-
-    it('skips spotlight layout work when the no-spotlight appearance preference is active', () => {
-        const surface = createRenderTestElement('div', { className: 'source-item sp-spotlight-surface' });
-        surface.closest = jest.fn(() => surface);
-        surface.getBoundingClientRect = jest.fn(() => ({ left: 0, top: 0, width: 100, height: 30 }));
-        const listContainer = createRenderTestElement('div', { id: 'sources-list' });
-        const host = { classList: { contains: (cls) => cls === 'sp-appearance-no-spotlight' } };
-        const renderModule = createContentRender({
-            el: createRenderTestElement,
-            getShadowRoot: () => ({ host, getElementById: () => null, querySelector: () => null }),
-            getState: () => ({}),
-            getMessage: (key) => key
-        });
-
-        const result = renderModule.handleSpotlightPointerMove({ target: surface, clientX: 10, clientY: 10 }, listContainer);
-
-        expect(result).toBeNull();
-        expect(surface.getBoundingClientRect).not.toHaveBeenCalled();
     });
 
     it('prunes pendingBatchKeys that no longer exist in sourcesByKey on a batch-mode render', () => {
@@ -2612,67 +2581,6 @@ describe('batch count and source menu motion rendering', () => {
         expect(source).not.toContain("createBatchCountMessageChildren('ui_batch_ungroup_count'");
     });
 
-    it('tracks spotlight pointer coordinates and clears the active surface on leave', () => {
-        const renderModule = createContentRender();
-        const styleValues = {};
-        const surface = {
-            style: {
-                setProperty: jest.fn((name, value) => {
-                    styleValues[name] = value;
-                }),
-                removeProperty: jest.fn((name) => {
-                    delete styleValues[name];
-                })
-            },
-            classList: {
-                add: jest.fn(),
-                remove: jest.fn()
-            },
-            closest: jest.fn(() => surface),
-            getBoundingClientRect: jest.fn(() => ({
-                left: 10,
-                top: 20,
-                width: 100,
-                height: 50
-            }))
-        };
-        const listContainer = {};
-
-        expect(renderModule.handleSpotlightPointerMove({
-            target: surface,
-            clientX: 42,
-            clientY: 96
-        }, listContainer)).toBe(surface);
-
-        expect(styleValues).toEqual({
-            '--sp-spotlight-x': '32px',
-            '--sp-spotlight-y': '50px'
-        });
-        expect(surface.classList.add).toHaveBeenCalledWith('is-spotlight-active');
-        expect(listContainer.__spActiveSpotlightSurface).toBe(surface);
-
-        expect(renderModule.handleSpotlightPointerLeave({}, listContainer)).toBe(surface);
-        expect(surface.classList.remove).toHaveBeenCalledWith('is-spotlight-active');
-        expect(surface.style.removeProperty).toHaveBeenCalledWith('--sp-spotlight-x');
-        expect(surface.style.removeProperty).toHaveBeenCalledWith('--sp-spotlight-y');
-        expect(listContainer.__spActiveSpotlightSurface).toBeNull();
-    });
-
-    it('binds spotlight pointer tracking once on the list container', () => {
-        const renderModule = createContentRender();
-        const listContainer = {
-            addEventListener: jest.fn()
-        };
-
-        renderModule.bindSpotlightPointerTracking(listContainer);
-        renderModule.bindSpotlightPointerTracking(listContainer);
-
-        expect(listContainer.addEventListener).toHaveBeenCalledTimes(2);
-        expect(listContainer.addEventListener).toHaveBeenCalledWith('pointermove', expect.any(Function));
-        expect(listContainer.addEventListener).toHaveBeenCalledWith('pointerleave', expect.any(Function));
-        expect(listContainer.__spSpotlightTrackingBound).toBe(true);
-    });
-
     it('renders list reveal indexes in visible tree order and caps long-list delay indexes', () => {
         const listContainer = createRenderTestElement('div', { id: 'sources-list' });
         const groupsById = new Map([
@@ -2779,8 +2687,6 @@ describe('batch count and source menu motion rendering', () => {
         expect(sources.map((source) => source.dataset.sourceKey)).toEqual(['source-1', 'source-2', 'loose']);
         // Rows are recycled while scrolling, so nothing may start on mount.
         expect(sources.every((source) => source.attrs.style === undefined)).toBe(true);
-        expect(sources.every((source) => source.className.includes('sp-spotlight-surface'))).toBe(true);
-        expect(groupHeaders.every((header) => header.className.includes('sp-spotlight-surface'))).toBe(true);
         expect(sourceActionButtons.every((button) => button.className.includes('sp-glare-hover'))).toBe(true);
         expect(groups.every((group) => group.attrs.role === 'listitem')).toBe(true);
         expect(sources.every((source) => source.attrs.role === 'listitem')).toBe(true);
