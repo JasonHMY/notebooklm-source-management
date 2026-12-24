@@ -524,21 +524,6 @@
     "ui_settings_appearance_title": {
         "message": "外观自定义"
     },
-    "ui_settings_appearance_hover_spotlight_title": {
-        "message": "悬浮光晕"
-    },
-    "ui_settings_appearance_hover_spotlight_body": {
-        "message": "鼠标悬浮在来源上时显示柔和的蓝色光晕。"
-    },
-    "ui_settings_appearance_hover_spotlight_enabled": {
-        "message": "已开启悬浮光晕"
-    },
-    "ui_settings_appearance_hover_spotlight_disabled": {
-        "message": "已关闭悬浮光晕"
-    },
-    "ui_settings_appearance_hover_spotlight_failed": {
-        "message": "无法更新悬浮光晕设置"
-    },
     "ui_settings_drag_mode_title": {
         "message": "启用避让拖拽"
     },
@@ -1559,7 +1544,7 @@
         "message": "目前还没有来源。请先在 Gemini Notebook 中添加来源，再回来进行整理。"
     },
     "ui_empty_search_results": {
-        "message": "没有来源符合这次搜索。"
+        "message": "没有匹配的来源"
     },
     "ui_clear_search": {
         "message": "清除搜索"
@@ -1571,7 +1556,7 @@
         "message": "显示全部来源"
     },
     "ui_empty_filter_results": {
-        "message": "没有来源符合当前筛选条件。"
+        "message": "当前筛选下没有来源"
     },
     "ui_clear_filters": {
         "message": "清除筛选"

@@ -43,6 +43,7 @@
                 --sp-bg-primary: transparent;
                 --sp-bg-secondary: rgba(0,0,0,0.03);
                 --sp-bg-hover: rgba(0,0,0,0.04);
+                --sp-bg-press: rgba(0,0,0,0.12);
                 --sp-bg-button: #fff;
                 --sp-bg-button-hover: #f5f5f7;
                 --sp-bg-button-active: #ebebeb;
@@ -88,6 +89,7 @@
                 --sp-tag-active-text: var(--sp-accent-text);
                 --sp-isolate-active-bg: rgba(0, 122, 255, 0.12);
                 --sp-delete-hover-bg: rgba(255, 59, 48, 0.1);
+                --sp-delete-press-bg: rgba(255, 59, 48, 0.22);
                 --sp-overlay-backdrop: rgba(0, 0, 0, 0.2);
                 --sp-modal-bg: rgba(255, 255, 255, 0.85);
                 --sp-modal-border: rgba(0, 0, 0, 0.05);
@@ -97,14 +99,16 @@
                 --sp-tag-color-trigger-border: rgba(0, 0, 0, 0.08);
                 --sp-batch-selected-bg: rgba(0, 122, 255, 0.05);
                 --sp-batch-checkbox-bg: rgba(0, 122, 255, 0.1);
-                --sp-spotlight-color: rgba(0, 122, 255, 0.14);
-                --sp-glare-color: rgba(255, 255, 255, 0.42);
                 --sp-batch-glow: rgba(0, 122, 255, 0.16);
                 --sp-danger-glow: rgba(255, 59, 48, 0.22);
                 --sp-empty-state-bg: rgba(0, 0, 0, 0.01);
                 --sp-scrollbar-thumb: rgba(150, 150, 150, 0.3);
                 --sp-scrollbar-thumb-hover: rgba(150, 150, 150, 0.6);
                 --sp-menu-item-hover-bg: rgba(128, 128, 128, 0.1);
+                /* Surface feedback: the state being entered sets the time. */
+                --sp-hover-in: 120ms;
+                --sp-hover-out: 200ms;
+                --sp-press-in: 80ms;
                 --sp-motion-fast: 120ms;
                 --sp-motion-base: 180ms;
                 --sp-motion-medium: 240ms;
@@ -112,6 +116,14 @@
                 --sp-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
                 --sp-ease-emphasized: cubic-bezier(0.2, 0.9, 0.25, 1);
                 --sp-ease-press: cubic-bezier(0.25, 1, 0.5, 1);
+                /* Surfaces: a critically damped spring moves, a short curve fades,
+                   and leaving takes two thirds of the way in. */
+                --sp-surface-in: 342ms;
+                --sp-surface-out: 229ms;
+                --sp-fade-in: 134ms;
+                --sp-fade-out: 90ms;
+                --sp-ease-fade: cubic-bezier(0.42, 0, 0.58, 1);
+                --sp-ease-spring: linear(0, 0.0194 2.5%, 0.0677 5%, 0.1331 7.5%, 0.2074 10%, 0.2849 12.5%, 0.3616 15%, 0.435 17.5%, 0.5036 20%, 0.5666 22.5%, 0.6235 25%, 0.6745 27.5%, 0.7198 30%, 0.7596 32.5%, 0.7944 35%, 0.8246 37.5%, 0.8508 40%, 0.8734 42.5%, 0.8928 45%, 0.9094 47.5%, 0.9236 50%, 0.9356 52.5%, 0.9458 55%, 0.9545 57.5%, 0.9619 60%, 0.968 62.5%, 0.9733 65%, 0.9776 67.5%, 0.9813 70%, 0.9844 72.5%, 0.987 75%, 0.9892 77.5%, 0.991 80%, 0.9925 82.5%, 0.9938 85%, 0.9948 87.5%, 0.9957 90%, 0.9964 92.5%, 0.9971 95%, 0.9976 97.5%, 1);
                 
                 /* Global Glassmorphism Variables */
                 --sp-glass-bg-body: rgba(255, 255, 255, 0.85);
@@ -125,6 +137,7 @@
                 :host {
                     --sp-bg-secondary: rgba(255,255,255,0.05);
                     --sp-bg-hover: rgba(255,255,255,0.08);
+                    --sp-bg-press: rgba(255,255,255,0.22);
                     --sp-bg-button: #1c1c1e;
                     --sp-bg-button-hover: #2c2c2e;
                     --sp-bg-button-active: #3a3a3c;
@@ -170,6 +183,7 @@
                     --sp-tag-active-text: var(--sp-accent-text);
                     --sp-isolate-active-bg: rgba(10, 132, 255, 0.16);
                     --sp-delete-hover-bg: rgba(255, 69, 58, 0.16);
+                    --sp-delete-press-bg: rgba(255, 69, 58, 0.32);
                     --sp-overlay-backdrop: rgba(0, 0, 0, 0.6);
                     --sp-modal-bg: rgba(30, 30, 32, 0.85);
                     --sp-modal-border: rgba(255,255,255,0.1);
@@ -179,8 +193,6 @@
                     --sp-tag-color-trigger-border: rgba(255, 255, 255, 0.14);
                     --sp-batch-selected-bg: rgba(10, 132, 255, 0.12);
                     --sp-batch-checkbox-bg: rgba(10, 132, 255, 0.18);
-                    --sp-spotlight-color: rgba(64, 156, 255, 0.18);
-                    --sp-glare-color: rgba(255, 255, 255, 0.24);
                     --sp-batch-glow: rgba(10, 132, 255, 0.24);
                     --sp-danger-glow: rgba(255, 69, 58, 0.28);
                     --sp-empty-state-bg: rgba(255, 255, 255, 0.01);
@@ -310,11 +322,6 @@
                 min-width: 0;
                 max-width: 100%;
                 overflow: visible;
-                transform-origin: right center;
-                transition:
-                    max-width var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    opacity var(--sp-motion-medium) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized);
             }
             .sp-controls > .sp-button,
             .sp-toolbar-actions > button {
@@ -336,12 +343,6 @@
                 font-size: 12px;
                 line-height: 1.2;
                 box-shadow: 0 6px 18px rgba(0,0,0,0.08);
-                transition:
-                    opacity var(--sp-motion-medium) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard);
             }
             .sp-button.sp-toolbar-action.is-active {
                 color: var(--sp-accent-text);
@@ -350,24 +351,6 @@
             }
             .sp-controls.is-search-expanded .sp-toolbar-actions {
                 grid-column: 1 / -1;
-            }
-            .sp-toolbar-actions > button:nth-child(1) {
-                transition-delay: 0s;
-            }
-            .sp-toolbar-actions > button:nth-child(2) {
-                transition-delay: 0.03s;
-            }
-            .sp-toolbar-actions > button:nth-child(3) {
-                transition-delay: 0.06s;
-            }
-            .sp-toolbar-actions > button:nth-child(4) {
-                transition-delay: 0.09s;
-            }
-            .sp-toolbar-actions > button:nth-child(5) {
-                transition-delay: 0.12s;
-            }
-            .sp-toolbar-actions > button:nth-child(6) {
-                transition-delay: 0.15s;
             }
             .sp-save-status {
                 display: inline-flex;
@@ -530,7 +513,6 @@
                 position: relative;
                 isolation: isolate;
                 flex: 0 0 auto;
-                transition: flex-basis var(--sp-motion-slow) var(--sp-ease-emphasized);
             }
             .sp-controls.is-search-expanded .sp-search-cluster {
                 grid-column: 1 / -1;
@@ -554,29 +536,26 @@
                 font-size: 18px;
             }
             .sp-search-close.sp-icon-button {
-                width: 0;
-                min-width: 0;
-                padding: 0;
-                margin-left: 0;
-                opacity: 0;
-                overflow: hidden;
-                pointer-events: none;
-                transform: translateX(-14px) scale(0.72);
-                transition: width var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    margin-left var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    opacity var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard);
-            }
-            .sp-search-close.is-visible {
-                width: 34px;
-                min-width: 34px;
+                position: absolute;
+                visibility: hidden;
+                flex: 0 0 34px;
                 margin-left: 8px;
+                opacity: 0;
+                pointer-events: none;
+                transition:
+                    opacity var(--sp-fade-in) var(--sp-ease-fade),
+                    background-color var(--sp-hover-out) var(--sp-ease-standard);
+            }
+            .sp-search-close.sp-icon-button.is-visible {
+                position: relative;
+                visibility: visible;
                 opacity: 1;
                 pointer-events: auto;
-                transform: translateX(0) scale(1);
+            }
+            .sp-search-container.is-collapsing + .sp-search-close.sp-icon-button {
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity var(--sp-fade-out) var(--sp-ease-fade);
             }
             .sp-view-state {
                 display: flex;
@@ -626,10 +605,9 @@
                 cursor: pointer;
                 white-space: nowrap;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-quick-view-btn:hover,
             .sp-quick-view-btn:focus-visible,
@@ -637,6 +615,13 @@
                 color: var(--sp-accent-text);
                 border-color: var(--sp-search-focus-border);
                 background: var(--sp-tag-active-bg);
+            }
+            .sp-quick-view-btn:hover {
+                transition-duration: var(--sp-hover-in);
+            }
+            .sp-quick-view-btn:active {
+                background: var(--sp-bg-press);
+                transition-duration: var(--sp-press-in);
             }
             .sp-quick-view-btn:focus-visible {
                 outline: none;
@@ -705,45 +690,37 @@
                 position: relative;
                 isolation: isolate;
             }
+            /* Expanding gives the field its final box first; only the clip moves,
+               away from the search button and back to it. */
             .sp-search-container {
-                position: relative;
+                position: absolute;
+                visibility: hidden;
                 display: flex;
                 align-items: center;
-                flex: 0 0 0;
-                width: 0;
-                min-width: 0;
+                box-sizing: border-box;
                 height: 34px;
-                margin-left: 0;
                 overflow: hidden;
-                opacity: 0;
                 pointer-events: none;
-                border: 1px solid transparent;
+                border: 1px solid var(--sp-border-medium);
                 border-radius: 999px;
-                background: transparent;
-                box-shadow: none;
-                transform-origin: right center;
-                transition:
-                    flex-basis var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    width var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    min-width var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    margin-left var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    opacity var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-medium) var(--sp-ease-standard),
-                    background-color var(--sp-motion-medium) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-medium) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized);
+                background: var(--sp-bg-button);
+                box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+                clip-path: inset(-20px 100% -20px 0);
+                transition: clip-path var(--sp-surface-in) var(--sp-ease-spring);
             }
             .sp-search-container.is-expanded {
-                flex: 0 1 min(300px, calc(100% - 42px));
-                width: min(300px, calc(100% - 42px));
+                position: relative;
+                visibility: visible;
+                flex: 0 1 300px;
                 min-width: 0;
                 margin-left: 8px;
-                opacity: 1;
                 pointer-events: auto;
-                border-color: var(--sp-border-medium);
-                background-color: var(--sp-bg-button);
-                box-shadow: 0 6px 18px rgba(0,0,0,0.08);
-                transform: translateZ(0);
+                clip-path: inset(-20px);
+            }
+            .sp-search-container.is-expanded.is-collapsing {
+                pointer-events: none;
+                clip-path: inset(-20px 100% -20px 0);
+                transition-duration: var(--sp-surface-out);
             }
             .sp-search-container.is-expanded:focus-within {
                 background-color: var(--sp-bg-button);
@@ -762,25 +739,11 @@
                 font-weight: 500;
                 background-color: transparent;
                 color: var(--sp-text-primary);
-                transition:
-                    opacity var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    padding var(--sp-motion-slow) var(--sp-ease-emphasized);
                 outline: none;
                 box-shadow: none;
-                opacity: 0;
-                pointer-events: none;
-                transform: translateX(18px);
-            }
-            .sp-search-container.is-expanded #sp-search {
-                opacity: 1;
-                pointer-events: auto;
-                transform: translateX(0);
-                transition-delay: 0.08s, 0.08s, 0.08s;
             }
             #sp-search:focus {
                 background-color: transparent;
-                transform: none;
             }
             #sp-search::-webkit-search-cancel-button {
                 display: none;
@@ -830,19 +793,18 @@
                 border-radius: 8px;
                 flex-shrink: 0;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-fast) var(--sp-ease-press),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-icon-button:hover {
                 background-color: var(--sp-icon-button-hover);
                 color: var(--sp-text-primary);
-                transform: scale(1.06);
+                transition-duration: var(--sp-hover-in);
             }
             .sp-icon-button:active {
-                transform: scale(0.95);
+                background-color: var(--sp-bg-press);
+                transition-duration: var(--sp-press-in);
             }
             .sp-toolbar-history-action:disabled,
             .sp-toolbar-history-action:disabled:hover,
@@ -870,22 +832,20 @@
                 padding: 6px 12px;
                 cursor: pointer;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-fast) var(--sp-ease-press);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard);
                 white-space: nowrap;
                 box-shadow: var(--sp-shadow-button);
             }
             .sp-button:hover {
                 background-color: var(--sp-bg-button-hover);
                 border-color: var(--sp-border-medium);
-                transform: scale(1.02);
+                transition-duration: var(--sp-hover-in);
             }
             .sp-button:active {
                 background-color: var(--sp-bg-button-active);
-                transform: scale(0.98);
+                transition-duration: var(--sp-press-in);
             }
             
             /* --- Ultra Premium Custom Animated Checkboxes --- */
@@ -901,14 +861,12 @@
                 flex-shrink: 0; 
                 background-color: var(--sp-bg-primary); 
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-fast) var(--sp-ease-press),
-                    opacity var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard),
+                    opacity var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-checkbox:hover {
                 border-color: var(--sp-accent);
-                transform: scale(1.05);
             }
             .sp-checkbox:checked { 
                 background-color: var(--sp-accent); 
@@ -942,16 +900,6 @@
                 opacity: 1;
             }
 
-            @keyframes sp-list-item-enter {
-                0% {
-                    opacity: 0;
-                    transform: scale(0.985);
-                }
-                100% {
-                    opacity: 1;
-                    transform: scale(1);
-                }
-            }
             .source-item, .group-header {
                 display: flex;
                 align-items: center;
@@ -959,10 +907,9 @@
                 border-radius: 12px;
                 margin: 2px 0;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard),
                     transform var(--sp-motion-base) var(--sp-ease-standard);
                 color: var(--sp-text-primary);
                 position: relative;
@@ -980,54 +927,22 @@
                 border-radius: 8px;
                 margin-bottom: 2px;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard),
                     transform var(--sp-motion-base) var(--sp-ease-standard);
-            }
-            .source-item.sp-list-item-enter,
-            .group-container.sp-list-item-enter {
-                animation: sp-list-item-enter var(--sp-motion-medium) var(--sp-ease-emphasized) backwards;
-                animation-delay: calc(var(--sp-list-item-index, 0) * 18ms);
-                transform-origin: left center;
-            }
-            .sp-spotlight-surface {
-                overflow: hidden;
-                isolation: isolate;
-            }
-            .source-item.sp-spotlight-surface::before,
-            .group-header.sp-spotlight-surface::before {
-                content: '';
-                position: absolute;
-                inset: 0;
-                border-radius: inherit;
-                pointer-events: none;
-                z-index: 0;
-                opacity: 0;
-                background: radial-gradient(
-                    circle at var(--sp-spotlight-x, 50%) var(--sp-spotlight-y, 50%),
-                    var(--sp-spotlight-color),
-                    transparent 62%
-                );
-                transition: opacity var(--sp-motion-base) var(--sp-ease-standard);
-            }
-            .source-item.sp-spotlight-surface > *,
-            .group-header.sp-spotlight-surface > * {
-                position: relative;
-                z-index: 1;
             }
             .group-header {
                 font-weight: 600;
                 background-color: var(--sp-bg-primary);
             }
-            .group-header.sp-spotlight-surface {
-                overflow: visible;
-            }
             .source-item:hover, .group-header:hover {
-                background-color: var(--sp-bg-hover);
                 z-index: 4;
-                transform: scale(1.01);
-                box-shadow: var(--sp-shadow-hover-item);
+            }
+            @media (hover: hover) and (pointer: fine) {
+                .source-item:hover, .group-header:hover {
+                    background-color: var(--sp-bg-hover);
+                    transition-duration: var(--sp-hover-in);
+                }
             }
             .group-header:focus-within {
                 z-index: 4;
@@ -1047,15 +962,6 @@
             .source-item.sp-pseudo-hover, .group-header.sp-pseudo-hover {
                 background-color: var(--sp-bg-hover);
                 z-index: 4;
-                transform: scale(1.01);
-                box-shadow: var(--sp-shadow-hover-item);
-            }
-            /* JS-managed pseudo-hover spotlight: mirrors :hover::before so the cursor's
-               actual row shows the radial-gradient glow during the post-drop hover-stuck
-               window, before the user's first real mousemove restores native :hover. */
-            .source-item.sp-spotlight-surface.sp-pseudo-hover::before,
-            .group-header.sp-spotlight-surface.sp-pseudo-hover::before {
-                opacity: 1;
             }
             /* Suppress the stale native :hover that Chrome keeps on the dragstart
                element during the post-drop window. Without this, the row that was
@@ -1065,17 +971,11 @@
                Scoped to #sources-list.sp-drag-active so it ONLY applies during the
                brief refresh window; .sp-pseudo-hover on the actually-hovered row
                (specificity 0,2,0, same as :hover) wins because it is listed after
-               this rule. The matching ::before spotlight is also pinned closed. */
+               this rule. */
             #sources-list.sp-drag-active .source-item:hover,
             #sources-list.sp-drag-active .group-header:hover {
                 background-color: transparent;
-                transform: none;
-                box-shadow: none;
                 z-index: auto;
-            }
-            #sources-list.sp-drag-active .source-item.sp-spotlight-surface:hover::before,
-            #sources-list.sp-drag-active .group-header.sp-spotlight-surface:hover::before {
-                opacity: 0;
             }
             /* But the cursor-under element (which also carries .sp-pseudo-hover)
                must still show its hover affordance during the same window —
@@ -1084,27 +984,12 @@
             #sources-list.sp-drag-active .group-header.sp-pseudo-hover {
                 background-color: var(--sp-bg-hover);
                 z-index: 4;
-                transform: scale(1.01);
-                box-shadow: var(--sp-shadow-hover-item);
             }
-            #sources-list.sp-drag-active .source-item.sp-spotlight-surface.sp-pseudo-hover::before,
-            #sources-list.sp-drag-active .group-header.sp-spotlight-surface.sp-pseudo-hover::before {
-                opacity: 1;
-            }
-            .source-item.sp-spotlight-surface:hover::before,
-            .source-item.sp-spotlight-surface:focus-within::before,
-            .source-item.sp-spotlight-surface.is-spotlight-active::before,
-            .group-header.sp-spotlight-surface:hover::before,
-            .group-header.sp-spotlight-surface:focus-within::before,
-            .group-header.sp-spotlight-surface.is-spotlight-active::before {
-                opacity: 1;
-            }
-            :host(.sp-appearance-no-spotlight) .source-item.sp-spotlight-surface::before,
-            :host(.sp-appearance-no-spotlight) .group-header.sp-spotlight-surface::before {
-                display: none;
-            }
-            .source-item:active, .group-header:active {
-                transform: scale(0.995);
+            /* A press on a button inside the row belongs to that button. */
+            .source-item:active:not(:has(button:active, label:active)),
+            .group-header:active:not(:has(button:active, label:active)) {
+                background-color: var(--sp-bg-press);
+                transition-duration: var(--sp-press-in);
             }
             .sp-caret {
                 background: none;
@@ -1189,7 +1074,6 @@
                 cursor: pointer;
             }
             .icon-container:hover {
-                transform: scale(1.04);
                 opacity: 0.8;
             }
             .icon-container .google-symbols {
@@ -1275,9 +1159,9 @@
                 line-height: 1.4;
                 cursor: pointer;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-tag-pill:hover {
                 background: var(--sp-tag-hover-bg, var(--sp-bg-hover));
@@ -1322,11 +1206,9 @@
                 color: var(--sp-text-secondary);
                 flex-shrink: 0;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    opacity var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-fast) var(--sp-ease-press),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard),
+                    opacity var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-source-actions-button .google-symbols,
             .sp-tree-order-button .google-symbols,
@@ -1354,35 +1236,20 @@
                 pointer-events: none;
                 z-index: 10002;
             }
-            @keyframes sp-menu-surface-enter {
-                0% {
-                    opacity: 0;
-                    transform: translateY(-4px) scale(0.96);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translateY(0) scale(1);
-                }
+            /* --sp-from-* is set only when a surface is reversed halfway. */
+            @keyframes sp-surface-fade-in {
+                from { opacity: var(--sp-from-opacity, 0); }
             }
-            @keyframes sp-menu-surface-enter-top {
-                0% {
-                    opacity: 0;
-                    transform: translateY(4px) scale(0.96);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translateY(0) scale(1);
-                }
+            @keyframes sp-surface-fade-out {
+                from { opacity: var(--sp-from-opacity, 1); }
+                to { opacity: 0; }
             }
-            @keyframes sp-menu-item-enter {
-                0% {
-                    opacity: 0;
-                    transform: scale(0.96);
-                }
-                100% {
-                    opacity: 1;
-                    transform: scale(1);
-                }
+            @keyframes sp-menu-open {
+                from { transform: var(--sp-from-transform, scale(0.9)); }
+            }
+            @keyframes sp-menu-close {
+                from { transform: var(--sp-from-transform, none); }
+                to { transform: scale(0.9); }
             }
             .sp-source-actions-menu {
                 position: absolute;
@@ -1398,12 +1265,17 @@
                 border: 1px solid var(--sp-glass-border);
                 box-shadow: var(--sp-glass-shadow);
                 pointer-events: auto;
-                transform-origin: top left;
-                animation: sp-menu-surface-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;
+                transform-origin: var(--sp-menu-origin, top left);
+                animation:
+                    sp-surface-fade-in var(--sp-fade-in) var(--sp-ease-fade),
+                    sp-menu-open var(--sp-surface-in) var(--sp-ease-spring);
             }
-            .sp-source-actions-menu.is-top {
-                transform-origin: bottom left;
-                animation-name: sp-menu-surface-enter-top;
+            .sp-source-actions-menu.closing {
+                opacity: 0;
+                pointer-events: none;
+                animation:
+                    sp-surface-fade-out var(--sp-fade-out) var(--sp-ease-fade),
+                    sp-menu-close var(--sp-surface-out) var(--sp-ease-spring);
             }
             .sp-source-actions-menu-item {
                 width: 100%;
@@ -1417,13 +1289,6 @@
                 gap: 10px;
                 text-align: left;
                 cursor: pointer;
-                animation: sp-menu-item-enter var(--sp-motion-fast) var(--sp-ease-emphasized) backwards;
-                animation-delay: calc(var(--sp-menu-item-index, 0) * 24ms);
-                transform-origin: center;
-                transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-base) var(--sp-ease-standard);
             }
             .sp-source-actions-menu-item-content {
                 min-width: 0;
@@ -1444,14 +1309,10 @@
             }
             .sp-source-actions-menu-chevron {
                 margin-left: 8px;
-                transition:
-                    transform var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard);
             }
             .sp-source-actions-menu-item.is-expanded .sp-source-actions-menu-chevron,
             .sp-source-actions-menu-item.is-parent:hover .sp-source-actions-menu-chevron {
                 color: var(--sp-text-primary);
-                transform: translateX(2px);
             }
             .sp-source-actions-menu-label {
                 min-width: 0;
@@ -1469,7 +1330,7 @@
                 position: relative;
                 z-index: 1;
             }
-            .group-header.sp-spotlight-surface > .sp-tree-order-controls {
+            .group-header > .sp-tree-order-controls {
                 position: absolute;
                 top: calc(100% - 2px);
                 right: 8px;
@@ -1484,22 +1345,16 @@
                 box-shadow: var(--sp-shadow-hover-item);
                 opacity: 0;
                 pointer-events: none;
-                transform: translateY(-4px) scale(0.98);
-                transition:
-                    opacity var(--sp-motion-medium) var(--sp-ease-standard),
-                    transform var(--sp-motion-medium) var(--sp-ease-emphasized);
+                transition: opacity var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-add-subgroup-button, .sp-isolate-button, .sp-edit-button, .sp-delete-button {
                 display: flex;
                 opacity: 0;
-                transform: translateX(10px) scale(0.9);
                 pointer-events: none;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    opacity var(--sp-motion-medium) var(--sp-ease-standard),
-                    transform var(--sp-motion-medium) var(--sp-ease-emphasized),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard),
+                    opacity var(--sp-hover-out) var(--sp-ease-standard);
                 margin-left: 2px;
             }
             .group-header:hover .sp-add-subgroup-button,
@@ -1513,30 +1368,27 @@
             .group-header:focus-within .sp-delete-button,
             .group-header:focus-within .sp-tree-order-controls {
                 opacity: 1;
-                transform: translateX(0) scale(1);
                 pointer-events: auto;
-            }
-            .group-header:hover .sp-tree-order-controls,
-            .group-header:focus-within .sp-tree-order-controls {
-                transform: translateY(0) scale(1);
+                transition-duration: var(--sp-hover-in);
             }
             #sources-list.sp-drag-active .sp-tree-order-controls {
                 opacity: 0;
                 pointer-events: none;
-                transform: translateY(-4px) scale(0.98);
             }
             .group-title + .badge {
                 margin-left: auto;
             }
-            .sp-source-actions-button:hover, .sp-source-actions-menu-item:hover, .sp-tree-order-button:hover, .sp-add-subgroup-button:hover, .sp-isolate-button:hover, .sp-edit-button:hover {
+            .sp-source-actions-button:hover, .sp-tree-order-button:hover, .sp-add-subgroup-button:hover, .sp-isolate-button:hover, .sp-edit-button:hover {
+                background-color: var(--sp-icon-button-hover);
+                color: var(--sp-text-primary);
+                transition-duration: var(--sp-hover-in);
+            }
+            .sp-source-actions-menu-item:hover {
                 background-color: var(--sp-icon-button-hover);
                 color: var(--sp-text-primary);
             }
-            .sp-source-actions-button:hover, .sp-tree-order-button:hover, .sp-add-subgroup-button:hover, .sp-isolate-button:hover, .sp-edit-button:hover {
-                transform: scale(1.06);
-            }
-            .sp-source-actions-menu-item:hover {
-                transform: scale(1.02);
+            .sp-source-actions-menu-item:active {
+                background-color: var(--sp-bg-press);
             }
             .sp-source-actions-menu-item[disabled] {
                 opacity: 0.42;
@@ -1574,12 +1426,8 @@
                 background-color: var(--sp-icon-button-hover);
                 color: var(--sp-text-primary);
             }
-            .sp-source-actions-menu-item:focus-visible {
-                transform: translateX(2px);
-            }
             .sp-isolate-button.is-active {
                 opacity: 1;
-                transform: translateX(0) scale(1);
                 pointer-events: auto;
                 color: var(--sp-accent-text);
                 background-color: var(--sp-isolate-active-bg);
@@ -1587,11 +1435,15 @@
             .sp-delete-button:hover {
                 background-color: var(--sp-delete-hover-bg);
                 color: var(--sp-danger-text);
-                transform: scale(1.06);
-                box-shadow: inset 0 0 0 1px rgba(255, 59, 48, 0.18), 0 0 14px var(--sp-danger-glow);
+                transition-duration: var(--sp-hover-in);
             }
-            .sp-source-actions-button:active, .sp-tree-order-button:active, .sp-add-subgroup-button:active, .sp-isolate-button:active, .sp-edit-button:active, .sp-delete-button:active {
-                transform: scale(0.95);
+            .sp-source-actions-button:active, .sp-tree-order-button:active, .sp-add-subgroup-button:active, .sp-isolate-button:active, .sp-edit-button:active {
+                background-color: var(--sp-bg-press);
+                transition-duration: var(--sp-press-in);
+            }
+            .sp-delete-button:active {
+                background-color: var(--sp-delete-press-bg);
+                transition-duration: var(--sp-press-in);
             }
             .icon-color {
                 color: var(--sp-accent-text);
@@ -1713,45 +1565,21 @@
                 overflow: hidden;
             }
             
-            /* Folder Entry Animation */
-            /* Match .group-container.sp-list-item-enter's (0,2,0) specificity and come later
-               in source order so a newly-created folder's pop wins the cascade instead of
-               being silently overridden into a no-op by the list-item-enter animation. */
-            .group-container.sp-folder-enter {
-                animation: sp-folder-pop var(--sp-motion-slow) var(--sp-ease-emphasized) forwards;
-                transform-origin: top center;
+            /* Rows that just left the list fade out here, above it and out of reach. */
+            .sp-list-exit-layer {
+                position: absolute;
+                z-index: 5;
+                overflow: hidden;
+                pointer-events: none;
             }
-            @keyframes sp-folder-pop {
-                0% {
-                    opacity: 0;
-                    transform: translateY(-10px) translateX(-5px) scale(0.95);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translateY(0) translateX(0) scale(1);
-                }
-            }
-            
+
             /* --- Move to Folder Modal & Overlay --- */
-            @keyframes sp-modal-enter {
-                0% {
-                    opacity: 0;
-                    transform: translate(-50%, -46%) scale(0.95);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translate(-50%, -50%) scale(1);
-                }
+            @keyframes sp-modal-open {
+                from { transform: var(--sp-from-transform, translate(-50%, calc(-50% + 16px))); }
             }
-            @keyframes sp-modal-leave {
-                0% {
-                    opacity: 1;
-                    transform: translate(-50%, -50%) scale(1);
-                }
-                100% {
-                    opacity: 0;
-                    transform: translate(-50%, -54%) scale(0.95);
-                }
+            @keyframes sp-modal-close {
+                from { transform: var(--sp-from-transform, translate(-50%, -50%)); }
+                to { transform: translate(-50%, calc(-50% + 8px)); }
             }
             @keyframes sp-modal-item-enter {
                 0% {
@@ -1772,7 +1600,6 @@
                 background: var(--sp-overlay-backdrop);
                 z-index: 10000;
                 opacity: 0;
-                transition: opacity var(--sp-motion-medium) var(--sp-ease-standard);
                 pointer-events: none;
                 display: flex;
                 align-items: center;
@@ -1782,6 +1609,12 @@
             .sp-overlay-backdrop.visible {
                 opacity: 1;
                 pointer-events: auto;
+                animation: sp-surface-fade-in var(--sp-fade-in) var(--sp-ease-fade);
+            }
+            .sp-overlay-backdrop.closing {
+                opacity: 0;
+                pointer-events: none;
+                animation: sp-surface-fade-out var(--sp-fade-out) var(--sp-ease-fade);
             }
             .sp-folder-modal {
                 position: fixed;
@@ -1803,18 +1636,21 @@
                 overflow: hidden;
                 opacity: 0;
                 pointer-events: none;
-                transition:
-                    transform var(--sp-motion-slow) var(--sp-ease-standard),
-                    opacity var(--sp-motion-slow) var(--sp-ease-standard);
             }
             
             .sp-folder-modal.visible {
                 opacity: 1;
                 pointer-events: auto;
-                animation: sp-modal-enter var(--sp-motion-slow) var(--sp-ease-emphasized) forwards;
+                animation:
+                    sp-surface-fade-in var(--sp-fade-in) var(--sp-ease-fade),
+                    sp-modal-open var(--sp-surface-in) var(--sp-ease-spring);
             }
             .sp-folder-modal.closing {
-                animation: sp-modal-leave var(--sp-motion-slow) var(--sp-ease-emphasized) forwards;
+                opacity: 0;
+                pointer-events: none;
+                animation:
+                    sp-surface-fade-out var(--sp-fade-out) var(--sp-ease-fade),
+                    sp-modal-close var(--sp-surface-out) var(--sp-ease-spring);
             }
             .sp-folder-modal-header {
                 padding: 16px 20px;
@@ -1843,10 +1679,8 @@
                 border-radius: 10px;
                 cursor: pointer;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard);
                 background: transparent;
                 border: none;
                 width: 100%;
@@ -1862,8 +1696,12 @@
             .sp-folder-option:hover,
             .sp-folder-option:focus-visible {
                 background: var(--sp-bg-hover);
-                transform: scale(1.02);
                 outline: none;
+                transition-duration: var(--sp-hover-in);
+            }
+            .sp-folder-option:active {
+                background: var(--sp-bg-press);
+                transition-duration: var(--sp-press-in);
             }
             .sp-folder-option .google-symbols {
                 font-size: 20px;
@@ -2024,13 +1862,11 @@
                 border: 2px solid transparent;
                 cursor: pointer;
                 transition:
-                    transform var(--sp-motion-fast) var(--sp-ease-press),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard);
+                    border-color var(--sp-hover-out) var(--sp-ease-standard);
                 box-shadow: var(--sp-tag-swatch-inset);
             }
             .sp-tag-color-swatch:hover {
-                transform: scale(1.05);
+                border-color: var(--sp-border-medium);
             }
             .sp-tag-color-swatch.is-active {
                 border-color: var(--sp-text-primary);
@@ -2092,10 +1928,8 @@
                 background: var(--sp-bg-primary);
                 border: 1px solid var(--sp-border-light);
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-tag-option:hover,
             .sp-tag-option:focus-within,
@@ -2103,7 +1937,7 @@
             .sp-tag-row:focus-within {
                 background: var(--sp-bg-hover);
                 border-color: var(--sp-border-medium);
-                transform: scale(1.01);
+                transition-duration: var(--sp-hover-in);
             }
             .sp-tag-option-checkbox {
                 margin: 0;
@@ -2153,14 +1987,17 @@
                 align-items: center;
                 justify-content: center;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-fast) var(--sp-ease-press);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-tag-row-button:hover {
                 background: var(--sp-bg-hover);
                 color: var(--sp-text-primary);
-                transform: scale(1.06);
+                transition-duration: var(--sp-hover-in);
+            }
+            .sp-tag-row-button:active {
+                background: var(--sp-bg-press);
+                transition-duration: var(--sp-press-in);
             }
             .sp-tag-row-button .google-symbols {
                 font-size: 16px;
@@ -2955,17 +2792,17 @@
                 font-weight: 500;
                 cursor: pointer;
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    color var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-fast) var(--sp-ease-press);
+                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+                    border-color var(--sp-hover-out) var(--sp-ease-standard),
+                    color var(--sp-hover-out) var(--sp-ease-standard);
             }
             .sp-modal-cancel:hover {
                 background: var(--sp-bg-hover);
-                transform: scale(1.02);
+                transition-duration: var(--sp-hover-in);
             }
             .sp-modal-cancel:active {
-                transform: scale(0.98);
+                background: var(--sp-bg-press);
+                transition-duration: var(--sp-press-in);
             }
 
             .ungrouped-section {
@@ -3283,9 +3120,8 @@
 	                font-weight: 700;
 	                padding: 5px 10px;
 	                transition:
-	                    background-color var(--sp-motion-fast) var(--sp-ease-standard),
-	                    border-color var(--sp-motion-fast) var(--sp-ease-standard),
-	                    transform var(--sp-motion-fast) var(--sp-ease-press);
+	                    background-color var(--sp-hover-out) var(--sp-ease-standard),
+	                    border-color var(--sp-hover-out) var(--sp-ease-standard);
 	            }
 
 	            .sp-toast-action:hover,
@@ -3293,11 +3129,11 @@
 	                background: rgba(255, 255, 255, 0.24);
 	                border-color: rgba(255, 255, 255, 0.48);
 	                outline: none;
-	                transform: scale(1.03);
 	            }
 
 	            .sp-toast-action:active {
-	                transform: scale(0.97);
+	                background: rgba(255, 255, 255, 0.36);
+	                transition-duration: var(--sp-press-in);
 	            }
 
             .sp-toast.show {
@@ -3319,13 +3155,6 @@
                 border-radius: 12px;
             }
 
-            .sp-count-up-number {
-                display: inline-block;
-                min-width: 1ch;
-                text-align: center;
-                font-variant-numeric: tabular-nums;
-                line-height: 1;
-            }
 
             .sp-toggle-switch {
                 position: relative;
@@ -3395,10 +3224,8 @@
                 border: 1px dashed var(--sp-accent);
                 box-shadow: inset 0 0 0 1px rgba(0, 122, 255, 0.08);
                 transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-base) var(--sp-ease-standard);
+                    background-color var(--sp-fade-in) var(--sp-ease-fade),
+                    border-color var(--sp-fade-in) var(--sp-ease-fade);
             }
             .sp-batch-checkbox {
                 border-color: var(--sp-accent);
@@ -3408,15 +3235,13 @@
                 background-color: var(--sp-accent);
                 border-color: var(--sp-accent);
             }
-            @keyframes sp-batch-bar-enter {
-                0% {
-                    opacity: 0;
-                    transform: translateY(8px) scale(0.98);
-                }
-                100% {
-                    opacity: 1;
-                    transform: translateY(0) scale(1);
-                }
+            /* 36px: the list's bottom safe area plus the bar's own inset. */
+            @keyframes sp-batch-bar-open {
+                from { transform: var(--sp-from-transform, translateY(calc(100% + 36px))); }
+            }
+            @keyframes sp-batch-bar-close {
+                from { transform: var(--sp-from-transform, none); }
+                to { transform: translateY(calc(100% + 36px)); }
             }
             .sp-batch-action-bar {
                 padding: 12px 16px;
@@ -3439,12 +3264,24 @@
                 overflow-x: hidden;
                 overflow-y: auto;
                 isolation: isolate;
-                animation: sp-batch-bar-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;
-                transition:
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-base) var(--sp-ease-standard);
+                animation:
+                    sp-surface-fade-in var(--sp-fade-in) var(--sp-ease-fade),
+                    sp-batch-bar-open var(--sp-surface-in) var(--sp-ease-spring);
+            }
+            .sp-batch-action-bar.closing {
+                position: absolute;
+                margin: 0;
+                opacity: 0;
+                pointer-events: none;
+                animation:
+                    sp-surface-fade-out var(--sp-fade-out) var(--sp-ease-fade),
+                    sp-batch-bar-close var(--sp-surface-out) var(--sp-ease-spring);
+            }
+            .sp-batch-exit-layer {
+                position: absolute;
+                z-index: 5;
+                overflow: hidden;
+                pointer-events: none;
             }
             .sp-batch-action-bar::before {
                 content: '';
@@ -3463,6 +3300,7 @@
                 z-index: 1;
             }
             .sp-batch-toolbar {
+                font-variant-numeric: tabular-nums;
                 display: flex;
                 flex-wrap: wrap;
                 justify-content: space-between;
@@ -3512,6 +3350,14 @@
 	            .sp-batch-add-tags-btn:hover {
 	                background-color: #0066cc;
 	            }
+	            .sp-batch-add-folder-btn:active,
+	            .sp-batch-add-tags-btn:active {
+	                background-color: #0052a3;
+	            }
+	            .sp-batch-remove-tags-btn:active,
+	            .sp-batch-ungroup-btn:active {
+	                background-color: var(--sp-bg-button-active);
+	            }
 	            .sp-batch-remove-tags-btn,
 	            .sp-batch-ungroup-btn {
 	                background-color: var(--sp-bg-button);
@@ -3520,8 +3366,8 @@
 	            }
 	            .sp-batch-remove-tags-btn:hover,
 	            .sp-batch-ungroup-btn:hover {
+	                background-color: var(--sp-bg-button-hover);
 	                border-color: var(--sp-accent);
-	                box-shadow: inset 0 0 0 1px rgba(0, 122, 255, 0.08), 0 0 12px var(--sp-batch-glow);
 	            }
 	            .sp-batch-add-folder-btn:disabled,
 	            .sp-batch-add-tags-btn:disabled,
@@ -3537,7 +3383,9 @@
             }
             .sp-confirm-delete-btn:hover {
                 background-color: #ff2d20;
-                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 16px var(--sp-danger-glow);
+            }
+            .sp-confirm-delete-btn:active {
+                background-color: #d11a10;
             }
             .sp-confirm-delete-btn:disabled {
                 opacity: 0.5;
@@ -3727,88 +3575,69 @@
                 }
             }
 
+            /* Color and state still change, surfaces fade in place within 150ms, and
+               nothing travels, scales, blurs, staggers, or loops. A new rule that moves
+               something must be listed here. */
             @media (prefers-reduced-motion: reduce) {
                 :host {
-                    --sp-motion-fast: 1ms;
-                    --sp-motion-base: 1ms;
-                    --sp-motion-medium: 1ms;
-                    --sp-motion-slow: 1ms;
+                    --sp-motion-base: 134ms;
+                    --sp-hover-out: 150ms;
                 }
 
-                *,
-                *::before,
-                *::after {
-                    animation-duration: 1ms !important;
-                    animation-iteration-count: 1 !important;
-                    animation-delay: 0ms !important;
-                    transition-duration: 1ms !important;
-                    transition-delay: 0ms !important;
-                    scroll-behavior: auto !important;
-                }
-
-                .sp-spinner {
-                    animation: spin 1s linear infinite !important;
-                }
-
-                .loading-source .title-container,
-                .sp-folder-enter,
-                .source-item.sp-list-item-enter,
-                .group-container.sp-list-item-enter,
+                .sp-overlay-backdrop.visible,
+                .sp-folder-modal.visible,
                 .sp-source-actions-menu,
-                .sp-source-actions-menu-item,
+                .sp-batch-action-bar {
+                    animation-name: sp-surface-fade-in;
+                }
+                .sp-overlay-backdrop.closing,
+                .sp-folder-modal.closing,
+                .sp-source-actions-menu.closing,
+                .sp-batch-action-bar.closing {
+                    animation-name: sp-surface-fade-out;
+                }
                 .sp-folder-option,
                 .sp-tag-option,
                 .sp-tag-manage-item,
-                .sp-batch-action-bar,
-                .source-item.selected-for-batch,
-                .sp-folder-modal.visible,
-                .sp-folder-modal.closing {
-                    animation: none !important;
+                .sp-native-label-import-item {
+                    animation: none;
                 }
 
-                .source-item.sp-spotlight-surface::before,
-                .group-header.sp-spotlight-surface::before {
-                    transition-property: opacity !important;
+                /* Loading stays readable as a still ring next to its status text. */
+                .sp-spinner,
+                .loading-source .title-container {
+                    animation: none;
                 }
 
-                .sp-icon-button:hover,
-                .sp-icon-button:active,
-                .sp-button:hover,
-                .sp-button:active,
-                .source-item:hover,
-                .source-item:active,
-                .group-header:hover,
-                .group-header:active,
-                .sp-source-actions-button:hover,
-                .sp-source-actions-button:active,
-                .sp-tree-order-button:hover,
-                .sp-tree-order-button:active,
-                .sp-add-subgroup-button:hover,
-                .sp-add-subgroup-button:active,
-                .sp-isolate-button:hover,
-                .sp-isolate-button:active,
-                .sp-edit-button:hover,
-                .sp-edit-button:active,
-                .sp-delete-button:hover,
-                .sp-delete-button:active,
-                .sp-folder-option:hover,
-                .sp-folder-option:focus-visible,
-                .sp-tag-option:hover,
-                .sp-tag-option:focus-within,
-                .sp-tag-row:hover,
-                .sp-tag-row:focus-within,
-                .sp-tag-row-button:hover,
-                .sp-modal-cancel:hover,
-                .sp-modal-cancel:active,
-                .sp-empty-state,
+                .sp-container,
+                .sp-search-container,
+                .group-container,
+                .group-children,
+                .group-children.sp-drag-guide::before,
+                .sp-settings-collapsible-body {
+                    transition: none;
+                }
+                .sp-save-status,
+                .source-item,
+                .group-header,
+                .sp-caret,
+                .icon-container,
+                .sp-settings-collapsible-chevron,
+                .sp-toggle-slider::before,
+                .sp-empty-state {
+                    transition-property: background-color, border-color, color;
+                    transition-duration: var(--sp-fade-in);
+                }
+                .sp-container.sp-focus-ring,
                 .group-container.drag-into > .group-children > .sp-empty-state {
-                    transform: none !important;
+                    transform: none;
                 }
 
                 .sp-toast,
                 .sp-toast.show {
-                    filter: none !important;
-                    transform: translateX(-50%) !important;
+                    filter: none;
+                    transform: translateX(-50%);
+                    transition: opacity var(--sp-fade-in) var(--sp-ease-fade);
                 }
             }
         `;

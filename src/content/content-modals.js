@@ -12,7 +12,7 @@
      *   - state getter: getState, getGroupsById, getTagsById, getSourceTagsById,
      *     getSourcesByKey, getPendingBatchKeys, getShadowRoot, getDocument, getWindow
      *   - 行为 callback: render, saveState, treePlacement, getParentMap,
-     *     closeSourceActionMenu, showToast, showUndoableToast
+     *     closeSourceActionMenu, showToast, showUndoableToast, surfaceMotion
      *   - tag CRUD: createTag, updateTag, deleteTag, getTagUsageCounts,
      *     getSourceTagIds, setSourceTagIds
      *   - import/export/history: getExportConfigText, previewImportConfig, applyImportConfig,
@@ -97,6 +97,10 @@
                         : null
                 )
             );
+        const surfaceMotion = deps.surfaceMotion || (
+            globalThis.NSM_CREATE_CONTENT_SURFACE_MOTION
+            || (typeof require === 'function' ? require('./content-surface-motion.js') : null)
+        )();
         const closeSourceActionMenu = typeof deps.closeSourceActionMenu === 'function'
             ? deps.closeSourceActionMenu
             : () => {};
@@ -187,12 +191,6 @@
         const setDeveloperModeEnabled = typeof deps.setDeveloperModeEnabled === 'function'
             ? deps.setDeveloperModeEnabled
             : () => Promise.resolve(false);
-        const getHoverSpotlightEnabled = typeof deps.getHoverSpotlightEnabled === 'function'
-            ? deps.getHoverSpotlightEnabled
-            : () => true;
-        const setHoverSpotlightEnabled = typeof deps.setHoverSpotlightEnabled === 'function'
-            ? deps.setHoverSpotlightEnabled
-            : () => Promise.resolve(true);
         const getDragMode = typeof deps.getDragMode === 'function'
             ? deps.getDragMode
             : () => 'classic';
@@ -352,24 +350,23 @@
                 restoreFocus = true
             } = options;
 
-            const finalizeClose = () => {
-                removeModalNode(backdrop);
-                removeModalNode(modal);
-                return restoreFocus ? restoreModalFocus(modalId) : null;
-            };
-
             if (!immediate && modal && backdrop) {
+                // Focus goes back before the exit plays, and only if it is still in here,
+                // so nothing that opens meanwhile can lose it to a late callback.
+                if (restoreFocus) {
+                    const active = shadowRoot.activeElement;
+                    const movedOn = Boolean(active && active !== modal && !modal.contains?.(active));
+                    restoreModalFocus(modalId, { focus: !movedOn });
+                }
                 modal.classList.remove('visible');
-                modal.classList.add('closing');
                 backdrop.classList.remove('visible');
-
-                setTimeout(() => {
-                    finalizeClose();
-                }, 300);
+                surfaceMotion.leave(modalId, [modal, backdrop]);
                 return null;
             }
 
-            return finalizeClose();
+            removeModalNode(backdrop);
+            removeModalNode(modal);
+            return restoreFocus ? restoreModalFocus(modalId) : null;
         }
 
         function prepareModalOpen(modalId, backdropId) {
@@ -378,6 +375,19 @@
             const existingModal = shadowRoot.getElementById(modalId);
             if (!existingModal) {
                 rememberModalFocusRestoreTarget(modalId);
+            }
+            const interrupted = surfaceMotion.resume(modalId);
+            if (interrupted) {
+                // Runs before the modal's own frame callback adds .visible.
+                requestAnimationFrame(() => {
+                    [modalId, backdropId].forEach((id, index) => {
+                        const element = shadowRoot.getElementById(id);
+                        const state = interrupted[index];
+                        if (!element || !state) return;
+                        element.style.setProperty('--sp-from-opacity', state.opacity);
+                        element.style.setProperty('--sp-from-transform', state.transform);
+                    });
+                });
             }
             closeManagedModal(modalId, backdropId, {
                 immediate: true,
@@ -601,8 +611,6 @@
                 setVisibleQuickViewKinds,
                 getDeveloperModeEnabled,
                 setDeveloperModeEnabled,
-                getHoverSpotlightEnabled,
-                setHoverSpotlightEnabled,
                 getDragMode,
                 setDragMode,
                 clearDeveloperLogs,

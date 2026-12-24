@@ -192,4 +192,15 @@ describe('content drag pointer', () => {
         expect(callbacks.onStart).toHaveBeenCalledTimes(1);
         expect(root.releasePointerCapture).toHaveBeenCalledTimes(1);
     });
+
+    it('reports where in the row it was grabbed, even if the row moves before the drag starts', () => {
+        const { pointer, callbacks, helper, handle } = setup();
+        let top = 40;
+        handle.getBoundingClientRect = () => ({ top });
+        pointer('pointerdown', { clientY: 55 });
+        top = 10;
+        pointer('pointermove', { clientY: 70 });
+        expect(callbacks.onStart).toHaveBeenCalledWith(expect.objectContaining({ clientY: 55, gripY: 15 }));
+        helper.dispose();
+    });
 });

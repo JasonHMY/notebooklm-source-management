@@ -102,9 +102,6 @@ const createRenderTestElement = (tag, attrs = {}, children = []) => {
                 const classes = String(candidate.className || '').split(/\s+/);
                 if (selector === '.sp-source-actions-menu') return classes.includes('sp-source-actions-menu');
                 if (selector === '.sp-source-actions-menu-item') return classes.includes('sp-source-actions-menu-item');
-                if (selector === '.sp-count-up-number[data-count-id]') {
-                    return classes.includes('sp-count-up-number') && Boolean(candidate.dataset?.countId);
-                }
                 return false;
             };
             const visit = (candidate) => {
@@ -710,10 +707,10 @@ describe('manager shell structure', () => {
         jest.resetModules();
         require('../../src/content/content-style-text.js');
 
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-search-container {');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('width: 0;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('opacity: 0;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('pointer-events: none;');
+        const collapsed = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-search-container {');
+        expect(collapsed).toContain('position: absolute;');
+        expect(collapsed).toContain('visibility: hidden;');
+        expect(collapsed).toContain('pointer-events: none;');
     });
 
     it('gives the batch toolbar toggle an accent-tinted active state like the other toggles', () => {
@@ -841,17 +838,17 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-sr-only {');
         expect(extractCssBlock(
             global.NSM_CONTENT_STYLE_TEXT,
-            '.group-header.sp-spotlight-surface > .sp-tree-order-controls {'
+            '.group-header > .sp-tree-order-controls {'
         )).toContain('position: absolute;');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain(
-            '.group-header.sp-spotlight-surface > .sp-tree-order-controls {'
+            '.group-header > .sp-tree-order-controls {'
         );
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain(
             '#sources-list.sp-drag-active .sp-tree-order-controls {'
         );
         expect(extractCssBlock(
             global.NSM_CONTENT_STYLE_TEXT,
-            '.group-header.sp-spotlight-surface > .sp-tree-order-controls {'
+            '.group-header > .sp-tree-order-controls {'
         )).not.toContain('max-height');
     });
 
@@ -892,12 +889,9 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('--sp-ease-emphasized: cubic-bezier(0.2, 0.9, 0.25, 1);');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('--sp-ease-press: cubic-bezier(0.25, 1, 0.5, 1);');
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@media (prefers-reduced-motion: reduce)');
-        // Reduced-motion must also zero out staggered delays — clamping duration to 1ms
-        // alone still leaves toolbar/search/import-item items appearing on an index-based delay.
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('animation-delay: 0ms !important;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('transition-delay: 0ms !important;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-tree-order-button:hover,');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-tree-order-button:active,');
+        // What really runs with reduced motion is measured in motion.smoke.spec.js.
+        expect(global.NSM_CONTENT_STYLE_TEXT).not.toMatch(/\b1ms\b/);
+        expect(global.NSM_CONTENT_STYLE_TEXT).not.toMatch(/animation-iteration-count/);
     });
 
     it('folds physical row geometry synchronously while keeping only opacity motion', () => {
@@ -943,40 +937,18 @@ describe('manager shell structure', () => {
 
         const sourceActionsMenu = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-source-actions-menu {');
         const sourceActionsMenuItem = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-source-actions-menu-item {');
-        const listItemEnter = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item.sp-list-item-enter,');
         const selectedSource = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item.selected-for-batch {');
         const batchActionBar = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-batch-action-bar {');
 
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-menu-surface-enter');
-        expect(sourceActionsMenu).toContain('animation: sp-menu-surface-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-menu-item-enter');
-        expect(sourceActionsMenuItem).toContain('animation: sp-menu-item-enter var(--sp-motion-fast) var(--sp-ease-emphasized) backwards;');
-        expect(sourceActionsMenuItem).toContain('animation-delay: calc(var(--sp-menu-item-index, 0) * 24ms);');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-list-item-enter');
-        expect(listItemEnter).toContain('animation: sp-list-item-enter var(--sp-motion-medium) var(--sp-ease-emphasized) backwards;');
-        expect(listItemEnter).toContain('animation-delay: calc(var(--sp-list-item-index, 0) * 18ms);');
+        expect(sourceActionsMenu).toContain('transform-origin: var(--sp-menu-origin, top left);');
+        expect(sourceActionsMenu).toContain('sp-menu-open var(--sp-surface-in) var(--sp-ease-spring);');
+        expect(sourceActionsMenuItem).not.toContain('animation');
+        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('sp-list-item-enter');
+        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('sp-folder-pop');
         expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('@keyframes sp-batch-selected-pop');
         expect(selectedSource).not.toContain('animation:');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-batch-bar-enter');
         expect(selectedSource).toContain('transition:');
-        expect(batchActionBar).toContain('animation: sp-batch-bar-enter var(--sp-motion-medium) var(--sp-ease-emphasized) both;');
-        expect(batchActionBar).toContain('transition:');
-    });
-
-    it('scopes the newly-created folder pop so it can win the cascade over list-item-enter', () => {
-        jest.resetModules();
-        require('../../src/content/content-style-text.js');
-        const css = global.NSM_CONTENT_STYLE_TEXT;
-
-        // A new folder gets BOTH `sp-list-item-enter` and `sp-folder-enter` on a
-        // `.group-container`. The pop rule must match the same `.group-container.X`
-        // specificity (and come later) as `.group-container.sp-list-item-enter`, or the
-        // list-item-enter animation overrides it and `sp-folder-pop` never plays.
-        const block = extractCssBlock(css, '.group-container.sp-folder-enter {');
-        expect(block).toContain('animation: sp-folder-pop');
-        expect(css).toContain('@keyframes sp-folder-pop');
-        // The bare low-specificity selector that lost the cascade must be gone.
-        expect(css).not.toMatch(/\n\s*\.sp-folder-enter\s*\{/);
+        expect(batchActionBar).toContain('sp-batch-bar-open var(--sp-surface-in) var(--sp-ease-spring);');
     });
 
     it('defines modal option stagger motion and reduced-motion fallbacks', () => {
@@ -987,40 +959,14 @@ describe('manager shell structure', () => {
         expect(global.NSM_CONTENT_STYLE_TEXT).toContain('@keyframes sp-modal-item-enter');
         expect(modalItemEnter).toContain('animation: sp-modal-item-enter var(--sp-motion-medium) var(--sp-ease-emphasized) backwards;');
         expect(modalItemEnter).toContain('animation-delay: calc(var(--sp-modal-item-index, 0) * 24ms);');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.source-item.sp-list-item-enter,');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.group-container.sp-list-item-enter,');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-tag-manage-item,');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.source-item.selected-for-batch,');
+        expect(global.NSM_CONTENT_STYLE_TEXT).toMatch(/\.sp-native-label-import-item \{\s+animation: none;/);
     });
 
-    it('defines spotlight and glow motion without decorative hover glare or vertical lift', () => {
+    it('keeps the batch cancel button unsqueezed', () => {
         jest.resetModules();
         require('../../src/content/content-style-text.js');
 
-        const spotlight = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item.sp-spotlight-surface::before,');
-        const batchActionBar = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-batch-action-bar {');
-        const dangerDelete = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-delete-button:hover {');
-        const dangerConfirm = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-confirm-delete-btn:hover {');
-
-        expect(spotlight).toContain('radial-gradient(');
-        expect(spotlight).toContain('circle at var(--sp-spotlight-x, 50%) var(--sp-spotlight-y, 50%)');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-glare-hover::after {')).toBe('');
-        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('.sp-glare-hover:hover::after');
-        expect(batchActionBar).toContain('0 0 18px var(--sp-batch-glow)');
-        expect(dangerDelete).toContain('var(--sp-danger-glow)');
-        expect(dangerConfirm).toContain('var(--sp-danger-glow)');
-        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('translateY(-1px)');
-    });
-
-    it('defines count-up number styling and keeps the batch cancel button unsqueezed', () => {
-        jest.resetModules();
-        require('../../src/content/content-style-text.js');
-
-        const countUpNumber = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-count-up-number {');
         const cancelBatchButton = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-cancel-batch-btn {');
-        expect(countUpNumber).toContain('display: inline-block;');
-        expect(countUpNumber).toContain('font-variant-numeric: tabular-nums;');
-        expect(countUpNumber).toContain('min-width: 1ch;');
         expect(cancelBatchButton).toContain('flex: 0 0 auto;');
         expect(cancelBatchButton).toContain('min-width: 72px;');
     });
@@ -1095,19 +1041,26 @@ describe('manager shell structure', () => {
         expect(statusBlock).toContain('max-width: 240px;');
     });
 
-    it('keeps hover feedback as subtle scale without vertical lift', () => {
+    it('limits hover and press feedback to surface color', () => {
         jest.resetModules();
         require('../../src/content/content-style-text.js');
+        const css = global.NSM_CONTENT_STYLE_TEXT;
 
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-button:hover {')).toContain('transform: scale(1.02);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.source-item:hover, .group-header:hover {')).toContain('transform: scale(1.01);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-source-actions-menu-item:hover {')).toContain('transform: scale(1.02);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-folder-option:hover,')).toContain('transform: scale(1.02);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-tag-option:hover,')).toContain('transform: scale(1.01);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-modal-cancel:hover {')).toContain('transform: scale(1.02);');
-        expect(extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-button::after {')).toBe('');
-        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('.sp-button:hover::after');
-        expect(global.NSM_CONTENT_STYLE_TEXT).not.toContain('translateY(-1px)');
+        const feedbackRules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+            .filter(([, selector]) => /:hover|:active/.test(selector));
+        expect(feedbackRules.length).toBeGreaterThan(30);
+        feedbackRules.forEach(([, selector, body]) => {
+            const label = selector.trim();
+            expect([label, /scale\(|translate/.test(body)]).toEqual([label, false]);
+            expect([label, /shadow-hover-item|glow/.test(body)]).toEqual([label, false]);
+        });
+        expect(css).not.toContain('radial-gradient(');
+        expect(css).not.toContain('sp-spotlight');
+        expect(css).toContain('@media (hover: hover) and (pointer: fine)');
+        expect(extractCssBlock(css, '.sp-button:active {')).toContain('var(--sp-bg-button-active)');
+        expect(extractCssBlock(css, '.sp-icon-button:active {')).toContain('var(--sp-bg-press)');
+        // Real dragging keeps its own feedback.
+        expect(css).toContain('scale(1.025)');
     });
 
     it('includes compact native label view styles', () => {
@@ -1265,25 +1218,6 @@ describe('batch count and source menu motion rendering', () => {
         expect(inactive.classList.contains('is-active')).toBe(false);
     });
 
-    it('skips spotlight layout work when the no-spotlight appearance preference is active', () => {
-        const surface = createRenderTestElement('div', { className: 'source-item sp-spotlight-surface' });
-        surface.closest = jest.fn(() => surface);
-        surface.getBoundingClientRect = jest.fn(() => ({ left: 0, top: 0, width: 100, height: 30 }));
-        const listContainer = createRenderTestElement('div', { id: 'sources-list' });
-        const host = { classList: { contains: (cls) => cls === 'sp-appearance-no-spotlight' } };
-        const renderModule = createContentRender({
-            el: createRenderTestElement,
-            getShadowRoot: () => ({ host, getElementById: () => null, querySelector: () => null }),
-            getState: () => ({}),
-            getMessage: (key) => key
-        });
-
-        const result = renderModule.handleSpotlightPointerMove({ target: surface, clientX: 10, clientY: 10 }, listContainer);
-
-        expect(result).toBeNull();
-        expect(surface.getBoundingClientRect).not.toHaveBeenCalled();
-    });
-
     it('prunes pendingBatchKeys that no longer exist in sourcesByKey on a batch-mode render', () => {
         const pendingBatchKeys = new Set(['live', 'ghost']);
         const sourcesByKey = new Map([['live', { key: 'live', enabled: true, title: 'Live' }]]);
@@ -1399,41 +1333,6 @@ describe('batch count and source menu motion rendering', () => {
 
         expect(findRenderTestNodesByClass(quickRail, 'sp-quick-view-btn')).toHaveLength(0);
         expect(quickRail.hidden).toBe(true);
-    });
-
-    it('wraps localized batch counts without changing button text', () => {
-        const renderModule = createContentRender({
-            el: createRenderTestElement,
-            getMessage: (key, substitutions = []) => {
-                if (key === 'ui_batch_add_count') return `Add (${substitutions[0]})`;
-                if (key === 'ui_delete_count') return `Delete (${substitutions[0]})`;
-                return key;
-            }
-        });
-
-        const addChildren = renderModule.createBatchCountMessageChildren('ui_batch_add_count', 2, 'batch-add');
-        const deleteChildren = renderModule.createBatchCountMessageChildren('ui_delete_count', 2, 'batch-delete');
-        const addLabel = addChildren.map((child) => (typeof child === 'string' ? child : child.textContent)).join('');
-        const deleteLabel = deleteChildren.map((child) => (typeof child === 'string' ? child : child.textContent)).join('');
-        const addCount = addChildren.find((child) => child?.className === 'sp-count-up-number');
-        const deleteCount = deleteChildren.find((child) => child?.className === 'sp-count-up-number');
-
-        expect(addLabel).toBe('Add (2)');
-        expect(deleteLabel).toBe('Delete (2)');
-        expect(addCount.dataset).toEqual({ countId: 'batch-add', countValue: '2' });
-        expect(deleteCount.dataset).toEqual({ countId: 'batch-delete', countValue: '2' });
-    });
-
-    it('falls back to the plain localized label when a locale does not include the count marker', () => {
-        const renderModule = createContentRender({
-            el: createRenderTestElement,
-            getMessage: (key, substitutions = []) => {
-                if (substitutions[0] === '__COUNT__') return 'Add selected';
-                return `Add (${substitutions[0]})`;
-            }
-        });
-
-        expect(renderModule.createBatchCountMessageChildren('ui_batch_add_count', 3, 'batch-add')).toEqual(['Add (3)']);
     });
 
     it('maps semantic text segments to highlighted DOM spans', () => {
@@ -1553,57 +1452,6 @@ describe('batch count and source menu motion rendering', () => {
         });
     });
 
-    it('animates changed batch counts and skips unchanged counts', () => {
-        const renderModule = createContentRender({ el: createRenderTestElement });
-        const countNode = createRenderTestElement('span', {
-            className: 'sp-count-up-number',
-            dataset: {
-                countId: 'batch-add',
-                countValue: '3'
-            }
-        }, ['3']);
-        const container = {
-            querySelectorAll: jest.fn(() => [countNode])
-        };
-
-        expect(renderModule.animateBatchCountChanges(container, new Map([['batch-add', 1]]))).toBe(1);
-        expect(countNode.textContent).toBe('1');
-        expect(global.window.requestAnimationFrame).toHaveBeenCalledTimes(1);
-
-        const firstFrame = global.__rafCallbacks.shift();
-        firstFrame(0);
-        expect(countNode.textContent).toBe('1');
-
-        const finalFrame = global.__rafCallbacks.shift();
-        finalFrame(320);
-        expect(countNode.textContent).toBe('3');
-
-        global.window.requestAnimationFrame.mockClear();
-        expect(renderModule.animateBatchCountChanges(container, new Map([['batch-add', 3]]))).toBe(0);
-        expect(global.window.requestAnimationFrame).not.toHaveBeenCalled();
-    });
-
-    it('collects existing batch count values by stable count id', () => {
-        const renderModule = createContentRender({ el: createRenderTestElement });
-        const addCount = createRenderTestElement('span', {
-            className: 'sp-count-up-number',
-            dataset: { countId: 'batch-add', countValue: '4' }
-        }, ['4']);
-        const deleteCount = createRenderTestElement('span', {
-            className: 'sp-count-up-number',
-            dataset: { countId: 'batch-delete', countValue: '4' }
-        }, ['4']);
-
-        const snapshot = renderModule.collectBatchCountSnapshot({
-            querySelectorAll: jest.fn(() => [addCount, deleteCount])
-        });
-
-        expect(snapshot).toEqual(new Map([
-            ['batch-add', 4],
-            ['batch-delete', 4]
-        ]));
-    });
-
     it('renders batch action labels without repeated counts and keeps delete count stable', () => {
         const listContainer = createRenderTestElement('div', { id: 'sources-list' });
         const pendingBatchKeys = new Set(['source-1', 'source-2']);
@@ -1662,19 +1510,11 @@ describe('batch count and source menu motion rendering', () => {
         expect(removeTagsButton.textContent).toBe('Remove Tags');
         expect(ungroupButton.textContent).toBe('Ungroup');
         expect(deleteButton.textContent).toBe('Delete (2)');
-        expect(selectedCount.textContent).toBe('ui_batch_selection_breakdown');
+        expect(selectedCount.textContent).toBe('ui_batch_selected_count');
         expect(selectedCount.attrs['aria-live']).toBe('polite');
         expect(selectVisibleButton.attrs.disabled).toBe(true);
         expect(clearSelectionButton.attrs.disabled).toBe(false);
         expect(clearHiddenButton.attrs.disabled).toBe(true);
-        expect(findRenderTestNodesByClass(addFolderButton, 'sp-count-up-number')).toHaveLength(0);
-        expect(findRenderTestNodesByClass(addTagsButton, 'sp-count-up-number')).toHaveLength(0);
-        expect(findRenderTestNodesByClass(removeTagsButton, 'sp-count-up-number')).toHaveLength(0);
-        expect(findRenderTestNodesByClass(ungroupButton, 'sp-count-up-number')).toHaveLength(0);
-        expect(findRenderTestNodesByClass(deleteButton, 'sp-count-up-number')[0].dataset).toEqual({
-            countId: 'batch-delete',
-            countValue: '2'
-        });
     });
 
     it('excludes collapsed descendants from the select-visible state but includes search-expanded matches', () => {
@@ -2508,7 +2348,7 @@ describe('batch count and source menu motion rendering', () => {
             .every((caret) => caret.attrs['aria-expanded'] === 'false')).toBe(true);
     });
 
-    it('renders source action menu item stagger indexes for main menu and submenu separately', () => {
+    it('renders the main menu and its submenu separately', () => {
         let menuPositionState = { top: 20, left: 10, placement: 'bottom' };
         const layer = createRenderTestElement('div', { id: 'sp-source-actions-layer' });
         const sourcesByKey = new Map([['source-1', {
@@ -2562,17 +2402,10 @@ describe('batch count and source menu motion rendering', () => {
 
         const menus = layer.querySelectorAll('.sp-source-actions-menu');
         expect(menus).toHaveLength(2);
-        expect(menus[0].querySelectorAll('.sp-source-actions-menu-item').map((item) => item.attrs.style)).toEqual([
-            '--sp-menu-item-index:0;',
-            '--sp-menu-item-index:1;',
-            '--sp-menu-item-index:2;'
-        ]);
+        expect(menus[0].querySelectorAll('.sp-source-actions-menu-item')).toHaveLength(3);
         expect(menus[1].attrs['aria-label']).toBe('View source');
         const submenuItems = menus[1].querySelectorAll('.sp-source-actions-menu-item');
-        expect(submenuItems.map((item) => item.attrs.style)).toEqual([
-            '--sp-menu-item-index:0;',
-            '--sp-menu-item-index:1;'
-        ]);
+        expect(submenuItems).toHaveLength(2);
         expect(submenuItems[0].dataset.treeDirection).toBe('up');
         expect(submenuItems[0].disabled).toBe(true);
         expect(submenuItems[0].attrs['aria-disabled']).toBe('true');
@@ -2620,77 +2453,6 @@ describe('batch count and source menu motion rendering', () => {
         expect(items[0].attrs['aria-disabled']).toBe('true');
         expect(items[1].disabled).toBe(false);
         expect(items[1].attrs['aria-disabled']).toBeNull();
-    });
-
-    it('keeps deleting state as plain text instead of rendering a count span', () => {
-        const source = fs.readFileSync(path.join(__dirname, '../../src/content/content-render.js'), 'utf8');
-
-        expect(source).toContain("? [getMessage('ui_deleting')]");
-        expect(source).toContain(": createBatchCountMessageChildren('ui_delete_count', pendingBatchKeys.size, 'batch-delete')");
-        expect(source).not.toContain("createBatchCountMessageChildren('ui_batch_add_tags_count'");
-        expect(source).not.toContain("createBatchCountMessageChildren('ui_batch_remove_tags_count'");
-        expect(source).not.toContain("createBatchCountMessageChildren('ui_batch_ungroup_count'");
-    });
-
-    it('tracks spotlight pointer coordinates and clears the active surface on leave', () => {
-        const renderModule = createContentRender();
-        const styleValues = {};
-        const surface = {
-            style: {
-                setProperty: jest.fn((name, value) => {
-                    styleValues[name] = value;
-                }),
-                removeProperty: jest.fn((name) => {
-                    delete styleValues[name];
-                })
-            },
-            classList: {
-                add: jest.fn(),
-                remove: jest.fn()
-            },
-            closest: jest.fn(() => surface),
-            getBoundingClientRect: jest.fn(() => ({
-                left: 10,
-                top: 20,
-                width: 100,
-                height: 50
-            }))
-        };
-        const listContainer = {};
-
-        expect(renderModule.handleSpotlightPointerMove({
-            target: surface,
-            clientX: 42,
-            clientY: 96
-        }, listContainer)).toBe(surface);
-
-        expect(styleValues).toEqual({
-            '--sp-spotlight-x': '32px',
-            '--sp-spotlight-y': '50px'
-        });
-        expect(surface.classList.add).toHaveBeenCalledWith('is-spotlight-active');
-        expect(listContainer.__spActiveSpotlightSurface).toBe(surface);
-
-        expect(renderModule.handleSpotlightPointerLeave({}, listContainer)).toBe(surface);
-        expect(surface.classList.remove).toHaveBeenCalledWith('is-spotlight-active');
-        expect(surface.style.removeProperty).toHaveBeenCalledWith('--sp-spotlight-x');
-        expect(surface.style.removeProperty).toHaveBeenCalledWith('--sp-spotlight-y');
-        expect(listContainer.__spActiveSpotlightSurface).toBeNull();
-    });
-
-    it('binds spotlight pointer tracking once on the list container', () => {
-        const renderModule = createContentRender();
-        const listContainer = {
-            addEventListener: jest.fn()
-        };
-
-        renderModule.bindSpotlightPointerTracking(listContainer);
-        renderModule.bindSpotlightPointerTracking(listContainer);
-
-        expect(listContainer.addEventListener).toHaveBeenCalledTimes(2);
-        expect(listContainer.addEventListener).toHaveBeenCalledWith('pointermove', expect.any(Function));
-        expect(listContainer.addEventListener).toHaveBeenCalledWith('pointerleave', expect.any(Function));
-        expect(listContainer.__spSpotlightTrackingBound).toBe(true);
     });
 
     it('renders list reveal indexes in visible tree order and caps long-list delay indexes', () => {
@@ -2789,20 +2551,16 @@ describe('batch count and source menu motion rendering', () => {
         const treeOrderButtons = findRenderTestNodesByClass(listContainer, 'sp-tree-order-button');
         const glareButtons = findRenderTestNodesByClass(listContainer, 'sp-glare-hover');
         expect(groups.map((group) => [group.dataset.groupId, group.attrs.style])).toEqual([
-            ['root', '--sp-tree-indent:0px;--sp-list-item-index:0;'],
-            ['child', '--sp-tree-indent:12px;--sp-list-item-index:2;']
+            ['root', '--sp-tree-indent:0px;'],
+            ['child', '--sp-tree-indent:12px;']
         ]);
         expect(groups.map((group) => [group.dataset.groupId, group.dataset.treeDepth])).toEqual([
             ['root', '0'],
             ['child', '1']
         ]);
-        expect(sources.map((source) => [source.dataset.sourceKey, source.attrs.style])).toEqual([
-            ['source-1', '--sp-list-item-index:1;'],
-            ['source-2', '--sp-list-item-index:3;'],
-            ['loose', '--sp-list-item-index:4;']
-        ]);
-        expect(sources.every((source) => source.className.includes('sp-spotlight-surface'))).toBe(true);
-        expect(groupHeaders.every((header) => header.className.includes('sp-spotlight-surface'))).toBe(true);
+        expect(sources.map((source) => source.dataset.sourceKey)).toEqual(['source-1', 'source-2', 'loose']);
+        // Rows are recycled while scrolling, so nothing may start on mount.
+        expect(sources.every((source) => source.attrs.style === undefined)).toBe(true);
         expect(sourceActionButtons.every((button) => button.className.includes('sp-glare-hover'))).toBe(true);
         expect(groups.every((group) => group.attrs.role === 'listitem')).toBe(true);
         expect(sources.every((source) => source.attrs.role === 'listitem')).toBe(true);
@@ -2900,41 +2658,6 @@ describe('batch count and source menu motion rendering', () => {
         expect(createDirectionalTargetResolver).toHaveBeenCalledTimes(1);
         expect(resolveDirectionalTargetForRender).toHaveBeenCalledTimes(8);
         expect(glareButtons.length).toBeGreaterThan(sourceActionButtons.length);
-
-        listContainer.childNodes = [];
-        listContainer.children = [];
-        const longSourcesByKey = new Map();
-        const longUngrouped = Array.from({ length: 12 }, (_, index) => {
-            const key = `source-${index}`;
-            longSourcesByKey.set(key, { key, title: key, enabled: true });
-            return key;
-        });
-        const longRenderModule = createContentRender({
-            el: createRenderTestElement,
-            getDocument: () => ({
-                createDocumentFragment: createRenderTestFragment,
-                createElement: (tag) => createRenderTestElement(tag)
-            }),
-            getShadowRoot: () => ({
-                querySelector: jest.fn((selector) => (selector === '#sources-list' ? listContainer : null)),
-                getElementById: jest.fn((id) => (id === 'sources-list' ? listContainer : null)),
-                appendChild: jest.fn()
-            }),
-            getState: () => ({
-                root: [],
-                ungrouped: longUngrouped,
-                isBatchMode: false,
-                activeTagId: null
-            }),
-            getSourcesByKey: () => longSourcesByKey,
-            getMessage: (key) => key
-        });
-
-        longRenderModule.render();
-
-        const longSources = findRenderTestNodesByClass(listContainer, 'source-item');
-        expect(longSources[10].attrs.style).toBe('--sp-list-item-index:10;');
-        expect(longSources[11].attrs.style).toBe('--sp-list-item-index:10;');
     });
 
     it('caps visual indentation at eight levels while retaining the full tree depth', () => {
@@ -3740,6 +3463,125 @@ describe('batch count and source menu motion rendering', () => {
             expect(row).toBe(originalRowsByKey.get(row.dataset.sourceKey));
         });
         expect(childNodeReads).toBeLessThanOrEqual(rowCount + 5);
+    });
+
+    describe('scrolling a windowed list', () => {
+        const createScrollableList = ({ dragActive = false } = {}) => {
+            const listContainer = createRenderTestElement('div', {
+                id: 'sources-list',
+                className: dragActive ? 'sp-drag-active' : ''
+            });
+            listContainer.scrollTop = 0;
+            listContainer.clientHeight = 10 * 44;
+            const sourcesByKey = new Map(Array.from({ length: 300 }, (_, index) => [
+                `scroll-source-${index}`,
+                { key: `scroll-source-${index}`, title: `Scroll source ${index}`, enabled: true }
+            ]));
+            const frameCallbacks = [];
+            const onAfterRender = jest.fn();
+            const renderModule = createContentRender({
+                el: createRenderTestElement,
+                sourceWindowRowHeight: 44,
+                getWindow: () => ({
+                    requestAnimationFrame: (callback) => frameCallbacks.push(callback)
+                }),
+                getDocument: () => ({
+                    createDocumentFragment: createRenderTestFragment,
+                    createElement: (tag) => createRenderTestElement(tag)
+                }),
+                getShadowRoot: () => ({
+                    querySelector: (selector) => (selector === '#sources-list' ? listContainer : null),
+                    getElementById: (id) => (id === 'sources-list' ? listContainer : null),
+                    appendChild: jest.fn()
+                }),
+                getState: () => ({
+                    root: Array.from(sourcesByKey.keys(), (key) => ({ type: 'source', key })),
+                    ungrouped: [],
+                    filterQuery: '',
+                    isBatchMode: false
+                }),
+                getSourcesByKey: () => sourcesByKey,
+                // The lightweight test nodes cannot be patched in place.
+                onBeforeRowsPatch: () => { listContainer.childNodes = []; },
+                onAfterRender,
+                getMessage: (key) => key
+            });
+            renderModule.render();
+            onAfterRender.mockClear();
+            const onScroll = listContainer.addEventListener.mock.calls
+                .find(([type]) => type === 'scroll')[1];
+            const scrollToRow = (row) => {
+                listContainer.scrollTop = row * 44;
+                onScroll();
+            };
+            return { frameCallbacks, listContainer, onAfterRender, renderModule, scrollToRow };
+        };
+
+        it('does not render while the mounted rows still cover the viewport', () => {
+            const { frameCallbacks, onAfterRender, scrollToRow } = createScrollableList();
+
+            for (let row = 1; row <= 10; row += 1) scrollToRow(row);
+
+            expect(frameCallbacks).toHaveLength(0);
+            expect(onAfterRender).not.toHaveBeenCalled();
+        });
+
+        it('renders once per frame when scrolling uses up half of the overscan', () => {
+            const {
+                frameCallbacks, listContainer, onAfterRender, scrollToRow
+            } = createScrollableList();
+
+            scrollToRow(11);
+            scrollToRow(12);
+            expect(frameCallbacks).toHaveLength(1);
+            frameCallbacks[0]();
+            expect(onAfterRender).toHaveBeenCalledTimes(1);
+            expect(listContainer.dataset.windowEnd).toBe('42');
+
+            // The new window is the reference for the next check, in both directions.
+            scrollToRow(15);
+            scrollToRow(1);
+            expect(frameCallbacks).toHaveLength(1);
+            scrollToRow(290);
+            expect(frameCallbacks).toHaveLength(2);
+        });
+
+        it('mounts the first and last rows when scrolling reaches either end', () => {
+            const { frameCallbacks, listContainer, scrollToRow } = createScrollableList();
+
+            scrollToRow(28);
+            frameCallbacks.pop()();
+            expect(listContainer.dataset.windowStart).toBe('8');
+            scrollToRow(0);
+            expect(frameCallbacks).toHaveLength(1);
+            frameCallbacks.pop()();
+            expect(listContainer.dataset.windowStart).toBe('0');
+
+            scrollToRow(265);
+            frameCallbacks.pop()();
+            expect(listContainer.dataset.windowEnd).toBe('295');
+            scrollToRow(290);
+            frameCallbacks.pop()();
+            expect(listContainer.dataset.windowEnd).toBe('300');
+        });
+
+        it('keeps rendering on every scrolled frame during a drag', () => {
+            const { frameCallbacks, scrollToRow } = createScrollableList({ dragActive: true });
+
+            scrollToRow(1);
+
+            expect(frameCallbacks).toHaveLength(1);
+        });
+
+        it('still renders a content change that does not move the window', () => {
+            const { frameCallbacks, onAfterRender, renderModule, scrollToRow } = createScrollableList();
+
+            scrollToRow(1);
+            renderModule.scheduleRender();
+            frameCallbacks[0]();
+
+            expect(onAfterRender).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('coalesces scheduled renders to one callback per animation frame', () => {

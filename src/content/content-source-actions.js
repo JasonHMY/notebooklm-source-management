@@ -16,7 +16,7 @@
      *   - native action 协调: renderTagModal, renderMoveToFolderModal,
      *     canMoveSourceToUngrouped, moveSourceToUngrouped,
      *     markSourceDetailViewRequested, onNativeSourceRenameStarted,
-     *     onNativeSourceDeleteAccepted, recordNativeActionFailure
+     *     onNativeSourceDeleteAccepted, onSourceRemovalRendered, recordNativeActionFailure
      *   - 子组件工厂: createContentSourceActionMenu (默认从 global 取)
      * @returns {Object} 50+ helpers。主要入口 `handleSourceActionSelection`、
      *   `toggleSourceActionMenu`、`closeSourceActionMenu`、`syncActiveSourceActionMenuState`;
@@ -96,6 +96,9 @@
             : () => {};
         const onNativeSourceDeleteAccepted = typeof deps.onNativeSourceDeleteAccepted === 'function'
             ? deps.onNativeSourceDeleteAccepted
+            : () => {};
+        const onSourceRemovalRendered = typeof deps.onSourceRemovalRendered === 'function'
+            ? deps.onSourceRemovalRendered
             : () => {};
         const recordNativeActionFailure = typeof deps.recordNativeActionFailure === 'function'
             ? deps.recordNativeActionFailure
@@ -558,7 +561,13 @@
                 }
             }
 
-            return { top, left, placement };
+            return {
+                top,
+                left,
+                placement,
+                originX: triggerRect.left + (triggerRect.width / 2) - left,
+                originY: triggerRect.top + (triggerRect.height / 2) - top
+            };
         }
 
         function getSourceActionSubmenuPosition(parentMenuPosition, parentItemIndex, submenuItemCount = 0) {
@@ -589,7 +598,13 @@
                 )
             );
 
-            return { top, left, horizontalPlacement };
+            return {
+                top,
+                left,
+                horizontalPlacement,
+                originX: horizontalPlacement === 'left' ? SOURCE_ACTION_MENU_WIDTH : 0,
+                originY: itemTop + (SOURCE_ACTION_MENU_ITEM_HEIGHT / 2) - top
+            };
         }
 
         function closeSourceActionMenu() {
@@ -2753,6 +2768,7 @@
                             if (result && result.deleted && result.localApplied !== false) {
                                 showToast(getMessage('ui_native_deleted_irreversible'), { variant: 'success' });
                                 render();
+                                onSourceRemovalRendered();
                                 return;
                             }
                             if (result && result.deleted) {

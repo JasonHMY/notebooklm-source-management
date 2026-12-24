@@ -31,6 +31,7 @@
             SCROLL_AREA_SELECTOR = ''
         } = deps;
         const runtime = deps.runtime || deps;
+        let observedResizeTargets = {};
 
         const SOURCE_PANEL_CONTENT_SELECTORS = Array.from(new Set([
             '[data-testid="scroll-area"]',
@@ -396,6 +397,7 @@
                     runtime.panelResizeObserver.disconnect();
                     runtime.panelResizeObserver = null;
                 }
+                observedResizeTargets = {};
                 if (runtime.attachedPanelHeader && typeof runtime.attachedPanelHeader.removeEventListener === 'function') {
                     runtime.attachedPanelHeader.removeEventListener('click', handleSourcePanelHeaderInteraction, true);
                 }
@@ -422,9 +424,17 @@
                     schedulePanelLifecycleSync();
                 });
             }
+            const panelContent = findSourcePanelContent(panel);
+            // Every observe() reports once, and each report runs this function again.
+            // Observing the same elements again would rescan all sources in a loop.
+            if (
+                observedResizeTargets.observer === runtime.panelResizeObserver
+                && observedResizeTargets.panel === panel
+                && observedResizeTargets.panelContent === panelContent
+            ) return;
+            observedResizeTargets = { observer: runtime.panelResizeObserver, panel, panelContent };
             runtime.panelResizeObserver.disconnect();
             runtime.panelResizeObserver.observe(panel);
-            const panelContent = findSourcePanelContent(panel);
             if (panelContent) {
                 runtime.panelResizeObserver.observe(panelContent);
             }

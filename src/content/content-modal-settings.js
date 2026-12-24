@@ -18,7 +18,7 @@
      * @param {Object} deps Required: el, getMessage, getShadowRoot (缺一抛错).
      *   主要分四类(完整 deps 见 line 14 destructuring 块):
      *   - state getter / setter 对: getVisibleQuickViewKinds/setVisibleQuickViewKinds,
-     *     getDeveloperModeEnabled/setDeveloperModeEnabled, getHoverSpotlightEnabled/setHoverSpotlightEnabled,
+     *     getDeveloperModeEnabled/setDeveloperModeEnabled,
      *     setLanguageOverride, setHistoryRetentionLimit
      *   - history / 导入导出: getStateHistoryEntries, restoreStateHistoryEntry, getExportConfigText,
      *     deleteStateHistoryEntry, clearStateHistory, previewImportConfig, applyImportConfig,
@@ -48,8 +48,6 @@
             setVisibleQuickViewKinds = () => Promise.resolve(),
             getDeveloperModeEnabled = () => false,
             setDeveloperModeEnabled = () => Promise.resolve(false),
-            getHoverSpotlightEnabled = () => true,
-            setHoverSpotlightEnabled = () => Promise.resolve(true),
             getDragMode = () => 'classic',
             setDragMode = () => Promise.resolve('classic'),
             clearDeveloperLogs = () => Promise.resolve(false),
@@ -365,23 +363,6 @@
         }
 
         function createAppearanceSettingsSection() {
-            const hoverSpotlightToggle = el('input', {
-                type: 'checkbox',
-                className: 'sp-group-toggle-checkbox sp-settings-appearance-hover-spotlight-toggle',
-                checked: getHoverSpotlightEnabled(),
-                'aria-label': getMessage('ui_settings_appearance_hover_spotlight_title')
-            });
-            const hoverSpotlightRow = el('div', { className: 'sp-settings-preference-row' }, [
-                el('div', { className: 'sp-settings-preference-copy' }, [
-                    el('div', { className: 'sp-settings-preference-title' }, [getMessage('ui_settings_appearance_hover_spotlight_title')]),
-                    el('p', { className: 'sp-settings-helper-text' }, [getMessage('ui_settings_appearance_hover_spotlight_body')])
-                ]),
-                el('label', { className: 'sp-toggle-switch' }, [
-                    hoverSpotlightToggle,
-                    el('span', { className: 'sp-toggle-slider' })
-                ])
-            ]);
-
             const dragModeToggle = el('input', {
                 type: 'checkbox',
                 className: 'sp-group-toggle-checkbox sp-settings-drag-mode-toggle',
@@ -403,27 +384,11 @@
                 el('div', { className: 'sp-settings-section-header' }, [
                     el('h4', { className: 'sp-settings-section-title' }, [getMessage('ui_settings_appearance_title')])
                 ]),
-                hoverSpotlightRow,
                 dragModeRow
             ]);
         }
 
         function bindAppearanceSettingsActions(container) {
-            const toggle = container.querySelector('.sp-settings-appearance-hover-spotlight-toggle');
-            if (toggle) {
-                toggle.addEventListener('change', (event) => {
-                    const next = Boolean(event?.target?.checked ?? toggle.checked);
-                    Promise.resolve(setHoverSpotlightEnabled(next))
-                        .then(() => {
-                            announceSettingsResult(next ? 'ui_settings_appearance_hover_spotlight_enabled' : 'ui_settings_appearance_hover_spotlight_disabled', 'success');
-                        })
-                        .catch(() => {
-                            toggle.checked = !next;
-                            if (toggle.attrs) toggle.attrs.checked = !next;
-                            announceSettingsResult('ui_settings_appearance_hover_spotlight_failed', 'error');
-                        });
-                });
-            }
             const dragToggle = container.querySelector('.sp-settings-drag-mode-toggle');
             if (dragToggle) {
                 dragToggle.addEventListener('change', (event) => {

@@ -284,6 +284,11 @@ test.describe('current Gemini Notebook DOM (2026-10)', () => {
         await expect(page.locator('.single-source-container')).toHaveCount(FAKE_TITLES.length - 1, { timeout: 20_000 });
         await expect(page.locator('.cover-subtitle-source-count')).toHaveText('2 sources');
         await expect.poll(() => readManagerTitles(page), { timeout: 20_000 }).toEqual(FAKE_TITLES.slice(1));
+        // The deleted row held the focus; the next row takes over.
+        await expect.poll(() => page.evaluate(() => (
+            document.querySelector('#sources-plus-root').shadowRoot.activeElement
+                ?.closest('.source-item')?.querySelector('.source-title-text')?.textContent || ''
+        ))).toBe(FAKE_TITLES[1]);
 
         const nativeClicks = await readNativeClicks(page);
         expect(nativeClicks.deleted).toBe(1);

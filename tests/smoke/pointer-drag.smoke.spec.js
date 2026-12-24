@@ -20,6 +20,12 @@ test.describe('beUI pointer presentation', () => {
     }, projectId);
     const paint = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
+    // A new folder slides the rows below it aside; measure them once they rest.
+    const rowsAtRest = () => expect.poll(() => page.evaluate(() => (
+        document.querySelector('#sources-plus-root').shadowRoot.getAnimations()
+            .filter(({ effect }) => effect.target.closest('#sources-list')).length
+    ))).toBe(0);
+
     test.beforeEach(async () => {
         env = await launchExtensionContext(repoRoot);
         await installNotebookFixture(env.context, { resolveSources: () => Array.from({ length: 6 }, (_, index) => ({
@@ -39,6 +45,7 @@ test.describe('beUI pointer presentation', () => {
         await page.locator('.sp-inline-group-name-input').fill('Pointer folder');
         await page.locator('.sp-inline-group-name-input').press('Enter');
         await expect.poll(tree).not.toBeNull();
+        await rowsAtRest();
         await paint();
     });
 
@@ -59,16 +66,16 @@ test.describe('beUI pointer presentation', () => {
 
         const handle = row.locator('.sp-drag-handle');
         await handle.hover();
-        await expect(row).toHaveCSS('transform', /matrix\(1\.01,/);
+        // Hover changes the surface only; the row must not move or grow under the pointer.
+        await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(row).toHaveCSS('transform', 'none');
         const box = await handle.boundingBox();
         const x = box.x + box.width / 2;
         const y = box.y + box.height / 2;
         await page.mouse.move(x, y);
         await page.screenshot({ path: path.join(previewDir, 'before.png') });
         await page.mouse.down();
-        // Pointer preparation measures the pressed row, not its former hover
-        // scale. Compare the ghost to that same settled visual state.
-        await expect(row).toHaveCSS('transform', /matrix\(0\.995,/);
+        await expect(row).toHaveCSS('transform', 'none');
         const originBox = await row.boundingBox();
         await page.mouse.move(x, y + 8);
         await expect(page.locator('.sp-drag-pointer-ghost')).toHaveCount(1);
@@ -201,6 +208,7 @@ test.describe('beUI pointer presentation', () => {
         await expect.poll(async () => (await tree()).root.length).toBe(2);
         const secondId = (await tree()).root[1].id;
         const sourceKey = (await tree()).ungrouped[0];
+        await rowsAtRest();
         const sourceHandle = page.locator(`#sources-list .source-item[data-source-key="${sourceKey}"] .sp-drag-handle`);
         const sourceBox = await sourceHandle.boundingBox();
         const second = page.locator(`#sources-list .group-container[data-group-id="${secondId}"]`);

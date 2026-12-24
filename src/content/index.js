@@ -78,6 +78,8 @@
     const createContentPersistence = globalThis.NSM_CREATE_CONTENT_PERSISTENCE;
     const createContentModals = globalThis.NSM_CREATE_CONTENT_MODALS;
     const createContentSearchSemantics = globalThis.NSM_CREATE_CONTENT_SEARCH_SEMANTICS;
+    const createContentListMotion = globalThis.NSM_CREATE_CONTENT_LIST_MOTION;
+    const createContentSurfaceMotion = globalThis.NSM_CREATE_CONTENT_SURFACE_MOTION;
     const createContentRender = globalThis.NSM_CREATE_CONTENT_RENDER;
     const createContentViewState = globalThis.NSM_CREATE_CONTENT_VIEW_STATE;
     const createContentTreeInteractions = globalThis.NSM_CREATE_CONTENT_TREE_INTERACTIONS;
@@ -112,6 +114,8 @@
         typeof createContentPersistence !== 'function' ||
         typeof createContentModals !== 'function' ||
         typeof createContentSearchSemantics !== 'function' ||
+        typeof createContentListMotion !== 'function' ||
+        typeof createContentSurfaceMotion !== 'function' ||
         typeof createContentRender !== 'function' ||
         typeof createContentViewState !== 'function' ||
         typeof createContentTreeInteractions !== 'function' ||
@@ -195,6 +199,8 @@
     let extensionEnabledUpdateGeneration = 0;
     let focusHighlightTimeout = null;
     let pendingStorageUpgrade = false;
+    const listMotion = createContentListMotion();
+    const surfaceMotion = createContentSurfaceMotion();
     let activeRouteRecoveryToken = 0;
     let routeRecoveryTimeout = null;
     let activeManagerInstanceToken = 0;
@@ -572,8 +578,6 @@
     const {
         getDeveloperModeEnabled,
         setDeveloperModeEnabled: persistDeveloperModeEnabled,
-        getHoverSpotlightEnabled,
-        setHoverSpotlightEnabled,
         getDragMode,
         setDragMode,
         getPreferencesLoadStatus,
@@ -693,6 +697,7 @@
         },
         onNativeSourceRenameStarted: (...args) => startNativeRenameWatcher(...args),
         onNativeSourceDeleteAccepted: (...args) => handleNativeSourceDeleteAccepted(...args),
+        onSourceRemovalRendered: () => restoreRemovalFocus(),
         recordNativeActionFailure: (details) => {
             const failure = Object.assign({
                 occurredAt: new Date().toISOString()
@@ -734,6 +739,8 @@
             });
             return false;
         }
+        if (!isDeletingSources) rememberRemovalFocus({ kind: 'source', key: sourceKey });
+        listMotion.request('standard');
         sourcesByKey.delete(sourceKey);
         sourceTagsById.delete(sourceKey);
         pendingBatchKeys.delete(sourceKey);
@@ -857,6 +864,7 @@
     } = viewStateModule;
 
     const modalsModule = createContentModals({
+        surfaceMotion,
         getDocument: () => document,
         getWindow: () => window,
         getShadowRoot: () => shadowRoot,
@@ -902,12 +910,6 @@
         getDiagnosticsText: (...args) => getDiagnosticsText(...args),
         getDeveloperModeEnabled: (...args) => getDeveloperModeEnabled(...args),
         setDeveloperModeEnabled: (...args) => setDeveloperModeEnabled(...args),
-        getHoverSpotlightEnabled,
-        setHoverSpotlightEnabled: async (enabled) => {
-            const result = await setHoverSpotlightEnabled(enabled);
-            applyAppearancePreferencesToHost();
-            return result;
-        },
         getDragMode,
         setDragMode: (mode) => applyDragModeChange(mode),
         markWelcomeOnboardingSeen: () => markWelcomeOnboardingSeen(),
@@ -1346,6 +1348,8 @@
     }
 
     const renderModule = createContentRender({
+        listMotion,
+        surfaceMotion,
         searchSemantics: searchSemanticsModule,
         getDocument: () => document,
         getShadowRoot: () => shadowRoot,
@@ -1436,15 +1440,6 @@
         }
     });
     const {
-        createBatchCountMessageChildren,
-        collectBatchCountSnapshot,
-        animateBatchCountElement,
-        animateBatchCountChanges,
-        clearSpotlightSurface,
-        updateSpotlightSurfaceFromPointer,
-        handleSpotlightPointerMove,
-        handleSpotlightPointerLeave,
-        bindSpotlightPointerTracking,
         getNormalizedSearchQuery,
         createHighlightedTextChildren,
         collectSearchExpandedGroupIds,
@@ -1542,6 +1537,7 @@
         getMessage,
         closeSourceActionMenu: (...args) => closeSourceActionMenu(...args),
         render: (...args) => render(...args),
+        requestListMotion: () => listMotion.request('standard'),
         runSaveAfterHistory: (options) => saveState(options),
         onHistoryStateChange: () => updateUndoRedoControls(),
         stackLimit: UNDO_STACK_LIMIT
@@ -1751,6 +1747,7 @@
     }
 
     const treeInteractionsModule = createContentTreeInteractions({
+        listMotion,
         runtime: runtimeContext,
         treePlacement: _treePlacementModule,
         getState: () => state,
@@ -1838,6 +1835,8 @@
         canMoveSourceToUngrouped,
         moveSourceToUngrouped,
         handleInteraction,
+        rememberRemovalFocus,
+        restoreRemovalFocus,
         handleOriginalCheckboxChange,
         handleDrop,
         handleDragEnd,
@@ -2554,15 +2553,6 @@
             : null;
     }
 
-    function applyAppearancePreferencesToHost() {
-        if (!extensionHost || !extensionHost.classList) return;
-        if (getHoverSpotlightEnabled()) {
-            extensionHost.classList.remove('sp-appearance-no-spotlight');
-        } else {
-            extensionHost.classList.add('sp-appearance-no-spotlight');
-        }
-    }
-
     function isClassicPlacementInstanceLive(expectedProjectId, instanceToken, boundState = null) {
         if (
             !expectedProjectId
@@ -2909,7 +2899,6 @@
                     ) {
                         return null;
                     }
-                    applyAppearancePreferencesToHost();
                     refreshLocalizedStaticUi();
                     return getDeveloperModeEnabled();
                 })
@@ -3338,7 +3327,8 @@
         }
 
         const container = shadowRoot.querySelector('.sp-container');
-        shadowRoot.host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        shadowRoot.host.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
 
         container.classList.remove('sp-focus-ring');
         void container.offsetWidth;
@@ -4836,6 +4826,7 @@
             return true;
         });
         closeSourceActionMenu();
+        listMotion.request('quick');
         render();
         return Promise.resolve(transition?.confirmation).then((result) => (
             result?.ok === true
@@ -4861,6 +4852,7 @@
             return true;
         });
         closeSourceActionMenu();
+        listMotion.request('quick');
         render();
         return Promise.resolve(transition?.confirmation).then((result) => (
             result?.ok === true
@@ -5585,6 +5577,7 @@
 
         isDeletingSources = true;
         lastBatchDeleteResult = null;
+        rememberRemovalFocus({ kind: 'source', key: keysToDelete[0] });
         render();
 
         const succeeded = [];
@@ -5695,6 +5688,7 @@
                 }
             } finally {
                 render(); // The heartbeat observer will catch the actual DOM removals eventually
+                if (succeeded.length > 0) restoreRemovalFocus();
             }
         }
         return lastBatchDeleteResult;
@@ -6422,6 +6416,7 @@
         ) {
             treeInteractionsModule.teardownDragInteractions();
         }
+        listMotion.finish();
         const savePromise = Promise.resolve(flushPendingStateSave());
         if (preserveReattach) {
             pendingPanelReattachState = capturePendingPanelReattachState();
@@ -6794,7 +6789,6 @@
         const initialDisplayViewInfo = getSourceDisplayViewInfo(sourcePanel, initialSourceViewInfo);
         extensionHost = extensionRoot;
         shadowRoot = extensionRoot.attachShadow({ mode: 'open' });
-        applyAppearancePreferencesToHost();
         managerStatusReason = 'manager_not_ready';
         const style = document.createElement('style');
         style.textContent = contentStyleText;
@@ -6875,6 +6869,7 @@
             state.isBatchMode = !state.isBatchMode;
             pendingBatchKeys.clear();
             closeSourceActionMenu();
+            if (!state.isBatchMode) listMotion.request('standard');
             render();
         });
 
@@ -7096,6 +7091,18 @@
         attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'data-testid']
     });
 
+    // The host page can change theme without touching <body>. Copy its color only;
+    // the full panel check would feed itself through the resize observer.
+    const refreshSurfaceColor = () => { applySourcePanelSurfaceColor(); };
+    const handleHostTransitionEnd = (event) => {
+        if (event.propertyName === 'background-color') refreshSurfaceColor();
+    };
+    const rootThemeObserver = new MutationObserver(refreshSurfaceColor);
+    rootThemeObserver.observe(document.documentElement, { attributes: true });
+    const darkSchemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+    darkSchemeQuery?.addEventListener?.('change', refreshSurfaceColor);
+    document.addEventListener('transitionend', handleHostTransitionEnd);
+
     function destroyContentInstance() {
         if (contentInstance.destroyed) return;
         contentInstance.destroyed = true;
@@ -7142,6 +7149,9 @@
             panelLifecycleObserver.disconnect();
             panelLifecycleObserver = null;
         }
+        rootThemeObserver.disconnect();
+        darkSchemeQuery?.removeEventListener?.('change', refreshSurfaceColor);
+        document.removeEventListener('transitionend', handleHostTransitionEnd);
         unbindNativeDocumentListeners();
         if (globalThis[CONTENT_INSTANCE_KEY] === contentInstance) {
             delete globalThis[CONTENT_INSTANCE_KEY];
@@ -7340,15 +7350,6 @@
             _commitDragForTest: treeInteractionsModule.commitDrag,
             _cancelDragForTest: treeInteractionsModule.cancelDrag,
             _moveFromDragHandleForTest: treeInteractionsModule.moveFromDragHandle,
-            _createBatchCountMessageChildrenForTest: createBatchCountMessageChildren,
-            _collectBatchCountSnapshotForTest: collectBatchCountSnapshot,
-            _animateBatchCountElementForTest: animateBatchCountElement,
-            _animateBatchCountChangesForTest: animateBatchCountChanges,
-            _clearSpotlightSurfaceForTest: clearSpotlightSurface,
-            _updateSpotlightSurfaceFromPointerForTest: updateSpotlightSurfaceFromPointer,
-            _handleSpotlightPointerMoveForTest: handleSpotlightPointerMove,
-            _handleSpotlightPointerLeaveForTest: handleSpotlightPointerLeave,
-            _bindSpotlightPointerTrackingForTest: bindSpotlightPointerTracking,
             _getNormalizedSearchQueryForTest: getNormalizedSearchQuery,
             _createHighlightedTextChildrenForTest: createHighlightedTextChildren,
             _collectSearchExpandedGroupIdsForTest: collectSearchExpandedGroupIds,

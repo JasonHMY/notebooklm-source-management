@@ -327,7 +327,6 @@ Easing tokens:
 
 Use `standard` for:
 
-- Hover transitions
 - Color and border changes
 - Small opacity changes
 
@@ -337,27 +336,44 @@ Use `emphasized` for:
 - Reveal/hide
 - Toast motion
 - Modal motion
-- List entry animation
 
 Use `press` for:
 
-- Button press/release scale feedback
 - Checkbox checkmark drawing
-- Small tactile icon feedback
 
 Current duration tokens:
 
-- `120ms`: quick press and icon feedback
-- `180ms`: base hover, border, background, and opacity feedback
-- `240ms`: medium reveal, list entry, and checkbox feedback
-- `320ms`: slower modal, shell, and route-level transitions
+- `--sp-hover-in` `120ms` / `--sp-hover-out` `200ms`: pointer enters / leaves a surface
+- `--sp-press-in` `80ms`: press
+- `120ms`: small state icons
+- `180ms`: border, background, and opacity changes that are not hover
+- `240ms`: medium reveal and checkbox feedback
+- `320ms`: slower shell and route-level transitions
+- `--sp-surface-in` `342ms` / `--sp-surface-out` `229ms` with `--sp-ease-spring`: a dialog, menu, or bar moving in / out
+- `--sp-fade-in` `134ms` / `--sp-fade-out` `90ms` with `--sp-ease-fade`: the opacity that goes with it
 
 Rules:
 
 - Use the motion tokens instead of raw durations for new UI.
-- Use `standard` for most state changes, `emphasized` for reveal/entry, and `press` for tactile scale.
+- Use `standard` for most state changes, and `emphasized` for reveal/entry. No transition on focus rings, menu highlight, or text input.
 - Avoid raw `ease-in-out` or ad hoc cubic curves.
 - `linear` is allowed for true continuous indicators such as spinners and progress loops.
+
+List motion (`content-list-motion.js`):
+
+- Rows never animate on mount. A render animates the list only when the caller asked for it with `listMotion.request('standard' | 'quick')` right before that render; scrolling, search typing, background sync, and drag landings never ask.
+- Only rows on screen are measured, matched by source key or group id. Rows visible before and after move from their old place on a critically damped spring that keeps position and speed when interrupted. New rows fade in with the move.
+- Removed rows fade out in `.sp-list-exit-layer`, which is inert, out of the accessibility tree, and carries no row keys. A row that comes back continues from the opacity it still had.
+- Nothing in the list animates during a drag: starting one ends what is running, and a render that lands meanwhile (undo) puts rows straight in place. A row caught mid-slide keeps the grabbed point under the pointer.
+- After a deletion, focus goes to the next row (or the previous one) unless the user has already focused something else.
+- `standard` is for adding, deleting, and undoing; `quick` is for filters. With reduced motion rows do not move, and new rows only fade (150ms).
+
+Surface motion (`content-surface-motion.js`):
+
+- Dialogs rise 16px into place and leave 8px downwards; source menus scale from `0.9` around the centre of the button (or parent item) that opened them and go back to it. Menu items do not stagger.
+- `leave()` makes the surface inert at once and removes it when its own animations have really ended, or immediately when there are none. Never remove a surface with a fixed timeout.
+- Reopening while the old one is still leaving calls `resume()`: the new surface starts from the look the old one had, and the old callback is void.
+- Focus returns to the opener when the exit starts, not when it ends, and only if it is still inside the closing surface.
 
 ### 5.8 Z-index layers
 
@@ -438,6 +454,8 @@ Search implementation details:
 - Container: `.sp-search-container`
 - Input: `#sp-search`
 - Icon button: `#sp-search-btn`
+- Expanding gives the field its final box in the same frame, takes focus, and accepts input at once; only `clip-path` moves, from the search button outwards. Never animate its width, margin, or padding
+- Collapsing plays the clip back to the button, then releases the row. Focus that was in the field or on Close returns to the search button
 - Search updates coalesce within an `80ms` interaction budget; scheduled work uses a short `16ms` timer
 - Enter triggers immediate search
 - The result summary reserves enough trailing space for the normal panel width. When ellipsized, both the status and underlying search input expose the complete localized summary through `title`; the count only switches to the compact `74px` width at manager widths of `320px` or less.
@@ -490,8 +508,8 @@ Canonical style:
 Feedback:
 
 - Hover: brighter surface + stronger border
-- Active: `scale(0.98)`
-- Hover feedback should not use decorative sweep or glare pseudo-elements; keep the state change to surface, border, and subtle scale.
+- Active: `--sp-bg-button-active`
+- No scale, shadow, glow, or sweep on hover or press.
 
 Use for:
 
@@ -514,8 +532,8 @@ Canonical style:
 - Radius: `8px`
 - No border
 - Default secondary text color
-- Hover: hover-surface background + `scale(1.06)`
-- Active: `scale(0.95)`
+- Hover: hover-surface background
+- Active: `--sp-bg-press`
 
 Use for:
 
@@ -549,13 +567,12 @@ Shared traits:
 Feedback:
 
 - Hover: hover-surface background
-- Hover scale: `1.06`
-- Active scale: `0.95`
+- Active: `--sp-bg-press` (delete: `--sp-delete-press-bg`)
 
 Special behavior:
 
 - Source action button defaults to partial opacity and becomes fully visible on row hover.
-- Group secondary actions stay hidden until hover and reveal with opacity + translate + scale.
+- Group secondary actions stay hidden until hover and fade in.
 - Precise-order group buttons live in `.sp-tree-order-controls`, reuse this 24×24 family, and reveal as one compact cluster on hover or `:focus-within`.
 - Delete hover uses red tint and danger color.
 - Isolate active state uses accent tint.
@@ -574,8 +591,8 @@ Popup uses a separate CTA style:
 - Radius `12px`
 - Solid accent fill from `--popup-accent`
 - Action shadow from `--popup-shadow-action`
-- Hover: accent hover color + `scale(1.02)`
-- Active: accent active color + `scale(0.98)`
+- Hover: accent hover color
+- Active: accent active color
 - Disabled: wait cursor, reduced opacity, no transform
 
 Rules:
@@ -669,9 +686,9 @@ Structure:
 
 Feedback:
 
-- Hover: `scale(1.01)`, background hover tint, hover shadow, elevated z-index
-- Active: `scale(0.995)`
-- Hover should feel lifted, not shoved sideways
+- Hover: background tint only, and only for a precise pointer
+- Active: `--sp-bg-press`, except while a button inside the row is pressed
+- Rows move, scale, or cast a shadow only once a drag has really started
 
 State variants:
 
@@ -714,7 +731,7 @@ Group header contents:
 
 Feedback:
 
-- Same lift behavior as row hover
+- Same surface feedback as source rows
 - Caret rotates on collapse
 - Child tree line turns accent on group hover
 
@@ -737,7 +754,9 @@ Rules:
   rows remain materialized until their interaction ends.
 - Windowed rows expose their logical position and complete set size through
   `aria-posinset` and `aria-setsize`. Reconciliation must reuse stable source
-  keys and scrolling may schedule at most one render per animation frame.
+  keys. Scrolling renders only when less than half of the overscan is left on a
+  side that has more rows, and at most once per animation frame. Dragging and
+  content, collapse, or drop changes always render.
 - The four precise-order buttons are omitted in batch mode. In filtered/search/isolation views they still operate on the canonical full tree, and their status reports canonical position rather than the visible subset.
 - At manager container widths of 320px or less, the group header wraps while its title keeps at least `6ch` of inline space and may use the existing two-line allowance. The count badge, precise-order cluster, add-subfolder, isolate, edit, and delete actions remain present and keyboard reachable; they may flow onto another line instead of collapsing the title. This breakpoint follows the manager container, not the browser viewport, so it also covers side panels under 200%/400% zoom.
 - New folders and subfolders enter inline naming immediately. A non-empty name commits one save, while Escape or an empty name cancels the temporary folder without creating an undo step. A rows patch must capture and restore the pending draft/editor, and persistence must omit the temporary folder and its parent/root edge until the name is confirmed. While naming, render must force the pending folder and ancestor path through search/tag/Quick View/isolation filters and virtual collapse; confirmation clears those view constraints and expands any stored-collapsed ancestors so the committed folder and focus target remain visible, while cancellation preserves the user's prior view.
@@ -864,7 +883,7 @@ Canonical style:
 
 Feedback:
 
-- Hover: menu row tint + slight `scale(1.02)` lift (keyboard focus, not hover, shifts the row `translateX(2px)`)
+- Hover and keyboard focus: menu row tint, without a transition
 - Icons brighten with hover
 
 Rules:
@@ -1079,11 +1098,14 @@ Batch action bar style:
 - Radius `16px`
 - Sticky to bottom
 - Compact wrapping layout
+- Slides in from and back out at the bottom edge; on the way out it plays in `.sp-batch-exit-layer` above the list, so the list has already closed the gap
 
 Rules:
 
 - Temporary mode UI should layer on top of the system, not replace it.
 - When introducing a new mode, prefer banner + sticky action area rather than rebuilding the whole screen.
+- Counts change at once, never by counting up. Show `ui_batch_selected_count` while every selected source is visible, and `ui_batch_selection_breakdown` as soon as a filter hides one.
+- The bar takes its own room after the last row, and `scroll-padding-bottom` follows its height, so no row or keyboard focus ends up behind it. When it closes with focus inside, focus goes to `#sp-batch-action-btn`; a deletion still prefers the neighbouring row.
 - With zero selected sources, render only Cancel, the selection count, and Select visible. Reveal clear-selection controls and the batch action group only after at least one source is selected.
 - Select visible is scoped to sources that remain visible and operable after the current search, quick view, tag filter, isolation, and folder-collapse state. It must not silently select filtered, collapsed/hidden/inert, failed, loading, native-checkbox-less, or deletion-pending rows.
 - Batch delete must skip sources without a native action menu, keep them selected for plugin-local organization, and explain the excluded count before or after deletion.
@@ -1142,9 +1164,13 @@ Required rules:
   resizer, active-option outline, and semantic foregrounds mapped to system
   colors. Do not disable forced-color adjustment for interactive controls unless
   an equivalent system-color treatment is supplied.
-- `prefers-reduced-motion: reduce` collapses duration tokens and removes
-  non-essential transitions/animations while preserving visible state changes,
-  focus, and loading identification.
+- `prefers-reduced-motion: reduce` names what stops instead of clamping
+  everything to 1ms: nothing travels, scales, blurs, staggers, or loops. Color
+  and state still change, surfaces fade in place within 150ms, and drag still
+  follows the pointer and lands directly. A rule that moves something must be
+  added to the block in `content-style-text.js` (and `popup/styles.css`);
+  `motion.smoke.spec.js` audits every step for leftovers. Code that waits for
+  the end of a transition must also work when none runs.
 - At 240px and 320px panel widths, toolbars and batch actions wrap without
   shrinking controls below an operable size; modal content may scroll instead of
   clipping actions. At 200% and 400% browser zoom, the same rule applies: no
@@ -1168,16 +1194,13 @@ Use this as the default state matrix.
 
 ### Hover
 
-- Slight background tint
-- Small scale or reveal
-- No large travel distance
-- No dramatic bounce
+- Background tint only (120ms in, 200ms out), for precise pointers
+- Hidden row actions may fade in; nothing moves or scales
 
 ### Active / pressed
 
-- Scale down slightly
-- Keep duration short
-- Do not combine with large positional movement
+- Deeper background from the first frame (80ms)
+- No scale or movement
 
 ### Focus
 
@@ -1187,12 +1210,12 @@ Use this as the default state matrix.
 ### Disabled
 
 - Lower opacity
-- Remove misleading hover transforms
+- Remove misleading hover feedback
 - Use not-allowed cursor only when appropriate
 
 ### Loading
 
-- Show spinner or pulse
+- Show spinner or pulse, always next to a status text; with reduced motion both stand still and the text carries the state
 - Suppress controls that should not be interactive
 - Preserve layout stability
 
@@ -1280,9 +1303,9 @@ For future work:
 ## 20. Appearance Preferences Namespace
 
 `PREFERENCES_KEY.appearance.*` 是纯视觉开关的命名空间。当前包含：
-- `hoverSpotlightEnabled` — source/group header 悬浮蓝色光晕开关
+- `hoverSpotlightEnabled` — 已停用：光晕和设置里的开关都已去掉，字段照旧保存和归一化，不影响界面
 
-新增视觉开关请放在该命名空间下，遵守：默认值保留当前已发布行为，归一化只在严格 `false` 时关闭。CSS gate 通过给 `#sources-plus-root` shadow host 加/移 `sp-appearance-*` class 实现。
+新增视觉开关请放在该命名空间下，遵守：默认值保留当前已发布行为，归一化只在严格 `false` 时关闭。CSS gate 通过给 `#sources-plus-root` shadow host 加/移 `sp-appearance-*` class 实现（目前没有在用的）。
 
 ## 21. Recommended PR Checklist for UI Work
 

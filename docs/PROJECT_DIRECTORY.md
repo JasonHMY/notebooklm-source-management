@@ -131,6 +131,10 @@ GeminiNotebook-Source-Management
 │   │   │   └── toast 参数归一、保存状态文案 key 和 DOM 清空 helper
 │   │   ├── content-diagnostics.js
 │   │   │   └── diagnostics JSON 序列化、Error/unhandled rejection 脱敏摘要 helper
+│   │   ├── content-list-motion.js
+│   │   │   └── 列表增删、筛选、撤销时可见行的让位和淡入淡出；只在调用方 request 过的那次 render 生效，拖动开始或面板关闭时立即到位
+│   │   ├── content-surface-motion.js
+│   │   │   └── 弹窗、遮罩、来源菜单退场：立刻不可操作，播完再移除；退场中途重开时从当前样子接上，旧回调作废
 │   │   ├── content-drag-multi.js
 │   │   │   └── 多源拖拽 presentation helper：selection 解析、单元素 ghost、带实际滚动 callback 的 auto-scroll RAF controller；不拥有树 mutation
 │   │   ├── content-drag-motion.js
@@ -181,6 +185,8 @@ GeminiNotebook-Source-Management
 │   │   │   └── 手柄限制、跟手与浏览器逐帧 spring 位移采样/截图、preview 不落盘、落下归位、Classic 兼容及键盘焦点/播报/刷新
 │   │   ├── reflow-stable.smoke.spec.js
 │   │   │   └── 转正验收：真实鼠标从手柄触发 pointer 会话，核对文件夹间落点、Undo/Redo、独立 storage 读回、非连续多选和窄面板取消
+│   │   ├── motion.smoke.spec.js
+│   │   │   └── 动效首帧、末帧、焦点、残层和减弱动态
 │   │   ├── manager-performance.smoke.spec.js
 │   │   │   └── opt-in 100/500/1000/5000 来源 manager 基准；5 次 warm-up + 20 次测量，临时 content-script 隔离世界按样本记录初始渲染、搜索、Quick View、Tag filter、批量选择、同步输入、DOM mutation、query 与 layout read 的 p50/p95，并在每个样本结束还原原型
 │   │   └── 其他 Playwright 真实扩展上下文 smoke，默认 headless
@@ -335,6 +341,8 @@ manifest.json
     ├── src/content/content-modal-settings.js
     ├── src/content/content-modals.js
     ├── src/content/content-search-semantics.js
+    ├── src/content/content-list-motion.js
+    ├── src/content/content-surface-motion.js
     ├── src/content/content-render.js
     ├── src/content/content-view-state.js
     ├── src/content/content-native-checkbox-sync.js
@@ -452,6 +460,7 @@ manifest.json
 │   │   ├── src/content/content-source-sync.js
 │   │   ├── src/content/content-state-reconcile.js
 │   │   ├── src/content/content-state-apply.js
+│   │   ├── src/content/content-list-motion.js
 │   │   ├── src/content/content-drag-multi.js
 │   │   ├── src/content/content-drag-motion.js
 │   │   ├── src/content/content-drag-pointer.js
@@ -467,6 +476,7 @@ manifest.json
 │   └── 测试
 │       ├── tests/content/content-tree-placement.test.js
 │       ├── tests/content/content-tree.test.js
+│       ├── tests/content/content-list-motion.test.js
 │       ├── tests/content/content-drag-multi.test.js
 │       ├── tests/content/content-drag-motion.test.js
 │       ├── tests/content/content-drag-pointer.test.js
@@ -478,6 +488,7 @@ manifest.json
 │       ├── tests/locales.test.js
 │       ├── tests/smoke/drag-reflow-layout.smoke.spec.js
 │       ├── tests/smoke/reflow-stable.smoke.spec.js
+│       ├── tests/smoke/motion.smoke.spec.js
 │       └── tests/smoke/drag-performance.smoke.spec.js（仅 `npm run benchmark:drag` opt-in）
 ├── 标签系统
 │   ├── 负责
@@ -568,6 +579,7 @@ manifest.json
 │   ├── 先看
 │   │   ├── src/content/content-modals.js
 │   │   ├── src/content/content-modal-focus.js
+│   │   ├── src/content/content-surface-motion.js
 │   │   ├── src/content/content-modal-welcome.js
 │   │   ├── src/content/content-modal-whats-new.js
 │   │   ├── src/content/content-modal-settings.js
@@ -585,6 +597,7 @@ manifest.json
 │   └── 测试
 │       ├── tests/content/content-modals-tags.test.js
 │       ├── tests/content/content-modal-focus.test.js
+│       ├── tests/content/content-surface-motion.test.js
 │       ├── tests/content/content-modal-move.test.js
 │       ├── tests/content/content-modal-tag-filter.test.js
 │       ├── tests/content/content-native-label-import-controller.test.js
@@ -598,14 +611,11 @@ manifest.json
 ├── 外观偏好（appearance customization）
 │   ├── 负责
 │   │   ├── 设置 modal「外观自定义」分区渲染
-│   │   ├── hoverSpotlightEnabled runtime 状态与 setter
-│   │   ├── host class 应用（`sp-appearance-no-spotlight`）
+│   │   ├── hoverSpotlightEnabled 只保留存储字段与归一化，界面已不使用
 │   │   └── appearance 偏好持久化与深合并
 │   ├── 先看
 │   │   ├── src/content/content-modal-settings.js（section 渲染）
-│   │   ├── src/content/content-preferences.js（runtime state + setter + rollback）
-│   │   ├── src/content/content-style-text.js（`:host(.sp-appearance-no-spotlight)` 规则）
-│   │   └── src/content/index.js（`applyAppearancePreferencesToHost()`）
+│   │   └── src/content/content-preferences.js（runtime state + setter + rollback）
 │   ├── storage 字段
 │   │   └── PREFERENCES_KEY.appearance.hoverSpotlightEnabled
 │   └── 测试

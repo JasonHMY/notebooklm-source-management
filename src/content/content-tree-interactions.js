@@ -320,6 +320,11 @@
                 return true;
             };
 
+        const listMotion = deps.listMotion || { request: () => {}, finish: () => {} };
+        const getScrollBehavior = () => (
+            globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'
+        );
+
         const dragMulti = (typeof deps.dragMulti === 'object' && deps.dragMulti)
             ? deps.dragMulti
             : (typeof runtime.dragMulti === 'object' && runtime.dragMulti
@@ -347,6 +352,61 @@
             return root && typeof root.getElementById === 'function' ? root.getElementById('sources-list') : null;
         }
 
+        let removalFocus = null;
+
+        function getFocusableRows() {
+            const list = getSourceListContainer();
+            if (!list || typeof list.querySelectorAll !== 'function') return [];
+            return Array.from(list.querySelectorAll(
+                '.source-item[data-source-key], .group-header[data-group-id]'
+            )).filter((row) => !row.closest('.group-children.collapsed'));
+        }
+
+        // Call before a row goes away: the rows around it are the only record of
+        // which one is next to it.
+        function rememberRemovalFocus(item) {
+            const rows = getFocusableRows();
+            const getKey = (row) => (row.dataset.sourceKey
+                ? `source:${row.dataset.sourceKey}`
+                : `group:${row.dataset.groupId}`);
+            const index = rows.findIndex((row) => getKey(row) === `${item.kind}:${item.key}`);
+            if (index < 0) return;
+            const removed = item.kind === 'group' ? rows[index].closest('.group-container') : rows[index];
+            removalFocus = [
+                ...rows.slice(index + 1).filter((row) => !removed.contains(row)),
+                ...rows.slice(0, index).reverse()
+            ].map(getKey);
+        }
+
+        // Call after the render that dropped the row. Focus the user has already
+        // put somewhere else stays there.
+        function restoreRemovalFocus() {
+            const keys = removalFocus;
+            removalFocus = null;
+            const documentObj = getDocument();
+            const shadowRoot = getShadowRoot();
+            const active = documentObj?.activeElement;
+            const focused = shadowRoot?.activeElement;
+            // The batch button only holds it because the bar just closed.
+            if (!keys || (focused && focused.id !== 'sp-batch-action-btn')) return false;
+            if (active && active !== documentObj.body && active !== shadowRoot?.host) return false;
+            for (const key of keys) {
+                const isSource = key.startsWith('source:');
+                const id = key.slice(key.indexOf(':') + 1);
+                const row = getFocusableRows().find((candidate) => (
+                    isSource ? candidate.dataset.sourceKey === id : candidate.dataset.groupId === id
+                ));
+                const control = row?.querySelector(isSource
+                    ? 'input:not(:disabled), .sp-source-actions-button:not(:disabled)'
+                    : '.sp-caret');
+                if (control) {
+                    control.focus({ preventScroll: true });
+                    return true;
+                }
+            }
+            return false;
+        }
+
         function mountPointerGhost(ghost, origin, pointer, cachedRect = null) {
             const rect = cachedRect || origin?.getBoundingClientRect?.();
             if (!rect || !(rect.width > 0)) {
@@ -365,7 +425,7 @@
                 node.removeAttribute?.('data-source-key');
                 node.removeAttribute?.('data-group-id');
                 node.removeAttribute?.('aria-describedby');
-                node.classList?.remove('sp-list-item-enter', 'sp-folder-enter', 'sp-drop-shift');
+                node.classList?.remove('sp-drop-shift');
                 if (node.style) node.style.animation = 'none';
                 if (node.classList?.contains('source-item') || node.classList?.contains('group-header')) {
                     // Entrance/fold opacity is a transient state, not part of
@@ -378,7 +438,9 @@
             runtime.activeDragGhost = ghost;
             pointerGhostOrigin = {
                 top: rect.top,
-                clientY: pointer.clientY,
+                // A row caught while still sliding now sits at its final place, away
+                // from the pointer. Keep the point that was grabbed under it.
+                clientY: Number.isFinite(pointer.gripY) ? rect.top + pointer.gripY : pointer.clientY,
                 key: origin.dataset?.sourceKey || origin.dataset?.groupId,
                 type: origin.dataset?.sourceKey ? 'source' : 'group'
             };
@@ -508,7 +570,6 @@
             const measurements = rows.map((row) => ({ row, key: getTypedDragRowKey(row), rect: row.getBoundingClientRect() }));
             const deltas = new Map();
             for (const { row, key, rect } of measurements) {
-                row.classList.remove('sp-list-item-enter', 'sp-folder-enter');
                 const before = preRects?.get(key);
                 deltas.set(row, typeof before === 'number' && !landed.has(key) ? before - rect.top : 0);
             }
@@ -2380,6 +2441,7 @@
             if (!result?.ok || !result.changed) return false;
 
             rebuildPlacementParentMap();
+            listMotion.request('standard');
             render();
             const shadowRoot = getShadowRoot();
             const groupContainer = shadowRoot?.querySelector?.(
@@ -3447,6 +3509,8 @@
                     'transitionend',
                     settleExpandedChildren
                 );
+                // Without a transition (reduced motion) there is no end event to wait for.
+                if (childrenContainer.getAnimations?.().length === 0) settleExpandedChildren();
             }
 
             save({ immediate: true });
@@ -3498,6 +3562,7 @@
                     state.activeQuickViewKind = null;
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 return;
             }
@@ -3507,6 +3572,7 @@
                     setActiveIsolationGroupId(null);
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 onEffectiveStateSyncConfirmed(transition?.nextStates, () => {
                     showToast(getMessage('ui_isolation_cleared_toast'));
@@ -3519,6 +3585,7 @@
                     state.activeTagId = null;
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 return;
             }
@@ -3538,6 +3605,7 @@
                     setActiveIsolationGroupId(null);
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 getShadowRoot()?.getElementById?.('sp-search')?.focus?.();
                 return;
@@ -3548,6 +3616,7 @@
                     setActiveIsolationGroupId(null);
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 getShadowRoot()?.getElementById?.('sp-search')?.focus?.();
                 return;
@@ -3573,6 +3642,7 @@
                     setActiveIsolationGroupId(isolationGroupId === groupId ? null : groupId);
                     return true;
                 });
+                listMotion.request('quick');
                 render();
                 onEffectiveStateSyncConfirmed(transition?.nextStates, () => {
                     showToast(
@@ -3699,6 +3769,7 @@
                 clearLastBatchDeleteResult();
                 state.isBatchMode = false;
                 pendingBatchKeys.clear();
+                listMotion.request('standard');
                 render();
                 return;
             }
@@ -3798,6 +3869,7 @@
                 }
 
                 const previousEffectiveStates = collectEffectiveSourceStates();
+                rememberRemovalFocus({ kind: 'group', key: groupId });
                 const result = treePlacement.removeGroup({
                     item: { kind: 'group', id: groupId }
                 });
@@ -3808,7 +3880,9 @@
                 }
                 rebuildPlacementParentMap();
                 syncSourcesToEffectiveState(previousEffectiveStates);
+                listMotion.request('standard');
                 render();
+                restoreRemovalFocus();
                 saveState({ immediate: true, critical: true });
             }
         }
@@ -3939,6 +4013,7 @@
                 });
                 if (result?.changed) {
                     rebuildPlacementParentMap();
+                    listMotion.request('standard');
                 }
                 cleanup(options.focusReturnSelector || '#sp-new-group-btn');
             };
@@ -4063,6 +4138,8 @@
         }
 
         function beginDrag(e) {
+            // Drag geometry needs rows at their final place.
+            listMotion.finish();
             cancelDeferredDragFold();
             teardownDragGeometryLifecycle();
             _cancelPendingDragOver();
@@ -6350,7 +6427,7 @@
                     if (_listAfter && typeof _listAfter.querySelector === 'function') {
                         const _ungroupedHeader = _listAfter.querySelector('.ungrouped-header');
                         if (_ungroupedHeader && typeof _ungroupedHeader.scrollIntoView === 'function') {
-                            try { _ungroupedHeader.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+                            try { _ungroupedHeader.scrollIntoView({ behavior: getScrollBehavior(), block: 'center' }); } catch (_) {}
                         }
                     }
                 }
@@ -6395,26 +6472,6 @@
             const rootElement = getSourceListContainer();
             if (!rootElement || typeof rootElement.querySelector !== 'function') return;
             const setTimeoutFn = getSetTimeout();
-
-            // Suppress `.sp-list-item-enter` on the just-rendered list. That class triggers
-            // a staggered (index * 18ms delay) opacity 0→1 + scale(0.985)→1 entrance
-            // animation per row — fine for first list mount, but render() reapplies it to
-            // EVERY row after drop's patchNode rewrites their class attribute, producing a
-            // visible "all sources shimmer slightly" effect that reads as a flash. Drop is
-            // a reorder (no genuinely-new rows), so silencing this animation is correct:
-            // the dragged element's fly-in / scaleY landing carries the only motion the
-            // user needs to see. Done synchronously before paint so the animation never
-            // actually starts.
-            if (typeof rootElement.querySelectorAll === 'function') {
-                const _enterEls = rootElement.querySelectorAll('.sp-list-item-enter');
-                if (_enterEls && typeof _enterEls.forEach === 'function') {
-                    _enterEls.forEach((node) => {
-                        if (node && node.classList && typeof node.classList.remove === 'function') {
-                            node.classList.remove('sp-list-item-enter');
-                        }
-                    });
-                }
-            }
 
             // Suppress the `.source-item` / `.group-header` base CSS transition on transform
             // (`transform var(--sp-motion-base) var(--sp-ease-standard)` = 180ms) for EVERY
@@ -6499,7 +6556,7 @@
                     }
                 }
             }
-            // Landed-element fade-in: gentle opacity 0→1 over 180ms.
+            // Landed-element fade-in: gentle opacity 0→1 over 134ms.
             //
             // Direction-neutral by design — uses opacity only (no transform / scaleY /
             // slide-from-X) to avoid the "from right" appearance that the previous
@@ -6517,8 +6574,8 @@
             // loop above. Sequence:
             //   1. jump to opacity 0 instantly (transition still none → no animation)
             //   2. force layout flush so the 0 commits before transition activates
-            //   3. switch to `transition: opacity 180ms` and target opacity ''
-            //      → browser animates from 0 to natural over 180ms
+            //   3. switch to `transition: opacity 134ms` and target opacity ''
+            //      → browser animates from 0 to natural over 134ms
             //   4. after 220ms setTimeout, clear inline transition so the base
             //      `.source-item` transition rule (covers background/box-shadow/etc.)
             //      regains effect for subsequent hover / focus changes.
@@ -6538,7 +6595,7 @@
                 if (!el || !el.style) continue;
                 el.style.opacity = '0';
                 void el.offsetHeight; // force layout flush so opacity 0 commits
-                el.style.transition = 'opacity 180ms cubic-bezier(0.2, 0, 0, 1)';
+                el.style.transition = 'opacity 134ms cubic-bezier(0.42, 0, 0.58, 1)';
                 el.style.opacity = '';
                 if (typeof setTimeoutFn === 'function') {
                     const _landedCleanup = ((target) => () => {
@@ -6941,6 +6998,8 @@
             executeDirectionalTreeMove,
             toggleGroupCollapse,
             handleInteraction,
+            rememberRemovalFocus,
+            restoreRemovalFocus,
             handleOriginalCheckboxChange,
             triggerRename,
             startDrag,

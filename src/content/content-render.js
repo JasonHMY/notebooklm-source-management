@@ -182,14 +182,21 @@
             ? deps.retryNativeSelectionSync
             : async () => ({ ok: false, reason: 'retry_unavailable' });
 
-        const BATCH_COUNT_MARKER = '__COUNT__';
-        const COUNT_UP_DURATION_MS = 320;
-        const MOTION_STAGGER_MAX_INDEX = 10;
+        const listMotion = deps.listMotion || {
+            capture: () => null,
+            commit: () => {}
+        };
+
+        const surfaceMotion = deps.surfaceMotion || {
+            leave: () => {},
+            resume: () => null,
+            toStartStyle: () => ''
+        };
+
         const DEFAULT_SOURCE_WINDOW_THRESHOLD = 240;
         const DEFAULT_SOURCE_WINDOW_OVERSCAN = 20;
         const DEFAULT_SOURCE_WINDOW_ROW_HEIGHT = 44;
         const DEFAULT_SOURCE_WINDOW_VIEWPORT_HEIGHT = 600;
-        const SPOTLIGHT_SURFACE_SELECTOR = '.sp-spotlight-surface';
         const TREE_ORDER_DIRECTIONS = [
             { direction: 'up', icon: 'arrow_upward', labelKey: 'ui_tree_order_up' },
             { direction: 'down', icon: 'arrow_downward', labelKey: 'ui_tree_order_down' },
@@ -631,6 +638,18 @@
             return lastSourceWindowMetadata;
         }
 
+        // Scrolling only moves rows that are already mounted, so it needs a new render
+        // once less than half of the overscan is left on a side that has more rows.
+        function isSourceWindowNearlyScrolledPast(listContainer) {
+            const next = resolveSourceWindowRange(listContainer, lastVisibleLogicalSourceKeys.length);
+            const slack = Math.floor(next.overscan / 2);
+            const missingAbove = lastSourceWindowMetadata.start - next.start;
+            const missingBelow = next.end - lastSourceWindowMetadata.end;
+            // The range is clamped at both ends of the list, so any missing row counts there.
+            return missingAbove > (next.start === 0 ? 0 : slack)
+                || missingBelow > (next.end === lastVisibleLogicalSourceKeys.length ? 0 : slack);
+        }
+
         function bindSourceWindowingScroll(listContainer) {
             if (
                 !listContainer
@@ -641,8 +660,11 @@
             }
 
             listContainer.addEventListener('scroll', () => {
-                if (listContainer.dataset?.sourceWindowingActive !== 'true') return;
-                scheduleRender();
+                if (listContainer.dataset?.sourceWindowingActive !== 'true' || isRenderScheduled) return;
+                // Dragging pins and folds rows as it scrolls, so it always re-renders.
+                if (isSourceWindowDragActive(listContainer) || isSourceWindowNearlyScrolledPast(listContainer)) {
+                    scheduleRender();
+                }
             }, { passive: true });
             listContainer.__spSourceWindowScrollBound = true;
             return true;
@@ -652,109 +674,6 @@
             if (!Array.isArray(value)) return [...QUICK_VIEW_BUTTON_KINDS];
             const requestedKinds = new Set(value.map((kind) => String(kind || '').trim().toLowerCase()));
             return QUICK_VIEW_BUTTON_KINDS.filter((kind) => requestedKinds.has(kind));
-        }
-
-        function getCappedMotionIndex(index) {
-            const normalizedIndex = Number.isFinite(index) ? Math.max(0, index) : 0;
-            return Math.min(normalizedIndex, MOTION_STAGGER_MAX_INDEX);
-        }
-
-        function setElementStyleProperty(element, name, value) {
-            if (!element || !element.style) return;
-            if (typeof element.style.setProperty === 'function') {
-                element.style.setProperty(name, value);
-                return;
-            }
-            element.style[name] = value;
-        }
-
-        function removeElementStyleProperty(element, name) {
-            if (!element || !element.style) return;
-            if (typeof element.style.removeProperty === 'function') {
-                element.style.removeProperty(name);
-                return;
-            }
-            delete element.style[name];
-        }
-
-        function clearSpotlightSurface(surface) {
-            if (!surface) return null;
-            if (surface.classList && typeof surface.classList.remove === 'function') {
-                surface.classList.remove('is-spotlight-active');
-            }
-            removeElementStyleProperty(surface, '--sp-spotlight-x');
-            removeElementStyleProperty(surface, '--sp-spotlight-y');
-            return surface;
-        }
-
-        function resolveSpotlightSurface(target) {
-            if (!target) return null;
-            if (typeof target.closest === 'function') {
-                return target.closest(SPOTLIGHT_SURFACE_SELECTOR);
-            }
-            return null;
-        }
-
-        function updateSpotlightSurfaceFromPointer(surface, event) {
-            if (!surface || !event || typeof surface.getBoundingClientRect !== 'function') return null;
-
-            const rect = surface.getBoundingClientRect();
-            const x = Math.max(0, Math.min(rect.width || 0, Number(event.clientX) - rect.left));
-            const y = Math.max(0, Math.min(rect.height || 0, Number(event.clientY) - rect.top));
-
-            setElementStyleProperty(surface, '--sp-spotlight-x', `${Math.round(x)}px`);
-            setElementStyleProperty(surface, '--sp-spotlight-y', `${Math.round(y)}px`);
-            if (surface.classList && typeof surface.classList.add === 'function') {
-                surface.classList.add('is-spotlight-active');
-            }
-            return surface;
-        }
-
-        function handleSpotlightPointerMove(event, listContainer) {
-            if (!listContainer) return null;
-            // When the hover-spotlight appearance preference is off, the surface ::before is
-            // display:none, so skip the per-move getBoundingClientRect + custom-property writes
-            // entirely (zero visual effect for opted-out users).
-            const spotlightHost = getShadowRoot()?.host;
-            if (spotlightHost && spotlightHost.classList && spotlightHost.classList.contains('sp-appearance-no-spotlight')) {
-                return null;
-            }
-            const surface = resolveSpotlightSurface(event?.target);
-            const previousSurface = listContainer.__spActiveSpotlightSurface || null;
-
-            if (!surface) {
-                clearSpotlightSurface(previousSurface);
-                listContainer.__spActiveSpotlightSurface = null;
-                return null;
-            }
-
-            if (previousSurface && previousSurface !== surface) {
-                clearSpotlightSurface(previousSurface);
-            }
-
-            listContainer.__spActiveSpotlightSurface = surface;
-            return updateSpotlightSurfaceFromPointer(surface, event);
-        }
-
-        function handleSpotlightPointerLeave(event, listContainer) {
-            if (!listContainer) return null;
-            const previousSurface = listContainer.__spActiveSpotlightSurface || null;
-            listContainer.__spActiveSpotlightSurface = null;
-            return clearSpotlightSurface(previousSurface);
-        }
-
-        function bindSpotlightPointerTracking(listContainer) {
-            if (
-                !listContainer ||
-                listContainer.__spSpotlightTrackingBound ||
-                typeof listContainer.addEventListener !== 'function'
-            ) {
-                return;
-            }
-
-            listContainer.addEventListener('pointermove', (event) => handleSpotlightPointerMove(event, listContainer));
-            listContainer.addEventListener('pointerleave', (event) => handleSpotlightPointerLeave(event, listContainer));
-            listContainer.__spSpotlightTrackingBound = true;
         }
 
         function getNormalizedSearchQuery(state) {
@@ -876,132 +795,6 @@
                 }
             }
             return expandedGroupIds;
-        }
-
-        function parseCountValue(value) {
-            const parsed = Number.parseInt(String(value ?? '').replace(/[^\d-]/g, ''), 10);
-            return Number.isFinite(parsed) ? parsed : null;
-        }
-
-        function createBatchCountMessageChildren(messageKey, count, countId) {
-            const countText = String(count);
-            const markerMessage = getMessage(messageKey, [BATCH_COUNT_MARKER]);
-            if (typeof markerMessage !== 'string' || !markerMessage.includes(BATCH_COUNT_MARKER)) {
-                return [getMessage(messageKey, [countText])];
-            }
-
-            const markerIndex = markerMessage.indexOf(BATCH_COUNT_MARKER);
-            const prefix = markerMessage.slice(0, markerIndex);
-            const suffix = markerMessage.slice(markerIndex + BATCH_COUNT_MARKER.length);
-            const children = [];
-
-            if (prefix) children.push(prefix);
-            children.push(el('span', {
-                className: 'sp-count-up-number',
-                dataset: {
-                    countId,
-                    countValue: countText
-                }
-            }, [countText]));
-            if (suffix) children.push(suffix);
-
-            return children;
-        }
-
-        function collectBatchCountSnapshot(container) {
-            const snapshot = new Map();
-            if (!container || typeof container.querySelectorAll !== 'function') return snapshot;
-
-            Array.from(container.querySelectorAll('.sp-count-up-number[data-count-id]')).forEach((node) => {
-                const countId = node?.dataset?.countId || node?.getAttribute?.('data-count-id');
-                const rawValue = node?.textContent || node?.dataset?.countValue || node?.getAttribute?.('data-count-value');
-                const value = parseCountValue(rawValue);
-                if (countId && value !== null) {
-                    snapshot.set(countId, value);
-                }
-            });
-
-            return snapshot;
-        }
-
-        function isReducedMotionPreferred() {
-            const win = typeof window !== 'undefined' ? window : null;
-            return Boolean(
-                win &&
-                typeof win.matchMedia === 'function' &&
-                win.matchMedia('(prefers-reduced-motion: reduce)').matches
-            );
-        }
-
-        function animateBatchCountElement(element, fromValue, toValue) {
-            if (!element || fromValue === toValue) return false;
-
-            const win = typeof window !== 'undefined' ? window : null;
-            const requestFrame = win && typeof win.requestAnimationFrame === 'function'
-                ? win.requestAnimationFrame.bind(win)
-                : null;
-            const cancelFrame = win && typeof win.cancelAnimationFrame === 'function'
-                ? win.cancelAnimationFrame.bind(win)
-                : null;
-
-            if (isReducedMotionPreferred() || !requestFrame) {
-                element.textContent = String(toValue);
-                return false;
-            }
-
-            if (element.__spCountTweenFrame && cancelFrame) {
-                cancelFrame(element.__spCountTweenFrame);
-            }
-
-            element.textContent = String(fromValue);
-            let startTime = null;
-            const easeOutCubic = (progress) => 1 - Math.pow(1 - progress, 3);
-            const step = (timestamp) => {
-                if (startTime === null) startTime = timestamp;
-                const progress = Math.min(1, (timestamp - startTime) / COUNT_UP_DURATION_MS);
-                const eased = easeOutCubic(progress);
-                const nextValue = Math.round(fromValue + ((toValue - fromValue) * eased));
-                element.textContent = String(nextValue);
-
-                if (progress < 1) {
-                    element.__spCountTweenFrame = requestFrame(step);
-                    return;
-                }
-
-                element.textContent = String(toValue);
-                element.__spCountTweenFrame = null;
-            };
-
-            element.__spCountTweenFrame = requestFrame(step);
-            return true;
-        }
-
-        function animateBatchCountChanges(container, previousSnapshot) {
-            if (
-                !previousSnapshot ||
-                previousSnapshot.size === 0 ||
-                !container ||
-                typeof container.querySelectorAll !== 'function'
-            ) {
-                return 0;
-            }
-
-            let animatedCount = 0;
-            Array.from(container.querySelectorAll('.sp-count-up-number[data-count-id]')).forEach((node) => {
-                const countId = node?.dataset?.countId || node?.getAttribute?.('data-count-id');
-                if (!countId || !previousSnapshot.has(countId)) return;
-
-                const fromValue = previousSnapshot.get(countId);
-                const rawTargetValue = node?.dataset?.countValue || node?.getAttribute?.('data-count-value') || node?.textContent;
-                const toValue = parseCountValue(rawTargetValue);
-                if (fromValue === null || toValue === null || fromValue === toValue) return;
-
-                if (animateBatchCountElement(node, fromValue, toValue)) {
-                    animatedCount += 1;
-                }
-            });
-
-            return animatedCount;
         }
 
         function getGroupEffectiveState(group) {
@@ -1528,6 +1321,85 @@
             return layer;
         }
 
+        let batchBarStartStyle = null;
+
+        function getBatchBarStartStyle() {
+            batchBarStartStyle ??= surfaceMotion.toStartStyle(surfaceMotion.resume('batch-bar')?.[0]);
+            return batchBarStartStyle || null;
+        }
+
+        // Lets the bar slide out over the list instead of inside it, so it no longer
+        // takes any room there. Returns whether it held the focus.
+        function retireBatchActionBar(list) {
+            batchBarStartStyle = null;
+            const bar = list.querySelector?.('.sp-batch-action-bar');
+            const container = list.parentElement;
+            if (!container || typeof bar?.getAnimations !== 'function') return false;
+            const hadFocus = bar.contains(getShadowRoot().activeElement);
+            const outer = container.getBoundingClientRect();
+            const viewport = list.getBoundingClientRect();
+            const host = getDocument().createElement('div');
+            host.className = 'sp-batch-exit-layer';
+            Object.assign(host.style, {
+                left: `${viewport.left - outer.left - container.clientLeft}px`,
+                top: `${viewport.top - outer.top - container.clientTop}px`,
+                width: `${viewport.width}px`,
+                height: `${viewport.height}px`
+            });
+            Object.assign(bar.style, {
+                top: `${bar.offsetTop - list.scrollTop}px`,
+                bottom: 'auto',
+                left: `${bar.offsetLeft}px`,
+                width: `${bar.offsetWidth}px`
+            });
+            container.appendChild(host);
+            surfaceMotion.leave('batch-bar', [bar, host], { host });
+            return hadFocus;
+        }
+
+        // Open menus and, for one reopened while it was still leaving, the look it resumes from.
+        const openMenuStartStyles = new Map();
+
+        function getSourceActionMenuStyle(menuKey, position) {
+            if (!openMenuStartStyles.has(menuKey)) {
+                openMenuStartStyles.set(menuKey, surfaceMotion.toStartStyle(surfaceMotion.resume(menuKey)?.[0]));
+            }
+            const origin = Number.isFinite(position.originX) && Number.isFinite(position.originY)
+                ? `--sp-menu-origin:${Math.round(position.originX)}px ${Math.round(position.originY)}px;`
+                : '';
+            return `top:${Math.round(position.top)}px;left:${Math.round(position.left)}px;${origin}${openMenuStartStyles.get(menuKey)}`;
+        }
+
+        function getSourceActionMenuExitLayer() {
+            const shadowRoot = getShadowRoot();
+            let layer = shadowRoot.getElementById('sp-source-actions-exit-layer');
+            if (!layer) {
+                layer = getDocument().createElement('div');
+                layer.id = 'sp-source-actions-exit-layer';
+                layer.className = 'sp-source-actions-layer';
+                shadowRoot.appendChild(layer);
+            }
+            return layer;
+        }
+
+        // Returns the source whose menu held the focus and is now gone.
+        function retireSourceActionMenus(layer, fragment) {
+            const nextKeys = new Set(Array.from(fragment.childNodes).map((menu) => menu.dataset?.menuKey));
+            let unfocusedSourceKey = null;
+            Array.from(layer.childNodes).forEach((menu) => {
+                const menuKey = menu.dataset?.menuKey;
+                if (!menuKey || nextKeys.has(menuKey) || typeof menu.getAnimations !== 'function') return;
+                if (menu.contains(getShadowRoot().activeElement)) {
+                    unfocusedSourceKey = menu.querySelector('.sp-source-actions-menu-item')?.dataset.sourceKey || null;
+                }
+                surfaceMotion.leave(menuKey, [menu], { host: getSourceActionMenuExitLayer() });
+            });
+            Array.from(openMenuStartStyles.keys()).forEach((menuKey) => {
+                if (!nextKeys.has(menuKey)) openMenuStartStyles.delete(menuKey);
+            });
+            return unfocusedSourceKey;
+        }
+
         function renderSourceActionMenuLayer() {
             const layer = getSourceActionMenuLayer();
             if (
@@ -1561,12 +1433,12 @@
             const activeMenuPosition = getSourceActionMenuPositionState() || menuPosition;
             if (sourceKey && source && activeMenuPosition && canOpenSourceActionMenu(source)) {
                 fragment.appendChild(el('div', {
-                    className: 'sp-source-actions-menu' + (activeMenuPosition.placement === 'top' ? ' is-top' : ''),
+                    className: 'sp-source-actions-menu',
                     role: 'menu',
-                    dataset: { menuKind: 'main' },
+                    dataset: { menuKind: 'main', menuKey: `menu:${sourceKey}` },
                     'aria-label': getMessage('ui_source_actions'),
-                    style: `top:${Math.round(activeMenuPosition.top)}px;left:${Math.round(activeMenuPosition.left)}px;`
-                }, menuItems.map((item, index) => (
+                    style: getSourceActionMenuStyle(`menu:${sourceKey}`, activeMenuPosition)
+                }, menuItems.map((item) => (
                     el('button', {
                         type: 'button',
                         className: 'sp-source-actions-menu-item' +
@@ -1575,7 +1447,6 @@
                         dataset: { sourceKey, action: item.action },
                         role: 'menuitem',
                         disabled: item.disabled ? true : null,
-                        style: `--sp-menu-item-index:${index};`,
                         title: item.label,
                         'aria-label': item.label,
                         'aria-disabled': item.disabled ? 'true' : null,
@@ -1604,10 +1475,10 @@
                         className: 'sp-source-actions-menu sp-source-actions-submenu' +
                             (submenuPosition.horizontalPlacement === 'left' ? ' is-left' : ''),
                         role: 'menu',
-                        dataset: { menuKind: 'submenu' },
+                        dataset: { menuKind: 'submenu', menuKey: `menu:${sourceKey}:${submenuAction}` },
                         'aria-label': submenuParent?.label || getMessage('ui_source_actions'),
-                        style: `top:${Math.round(submenuPosition.top)}px;left:${Math.round(submenuPosition.left)}px;`
-                    }, submenuItems.map((item, index) => (
+                        style: getSourceActionMenuStyle(`menu:${sourceKey}:${submenuAction}`, submenuPosition)
+                    }, submenuItems.map((item) => (
                         el('button', {
                             type: 'button',
                             className: 'sp-source-actions-menu-item',
@@ -1618,7 +1489,6 @@
                             },
                             role: 'menuitem',
                             disabled: item.disabled ? true : null,
-                            style: `--sp-menu-item-index:${index};`,
                             title: item.label,
                             'aria-label': item.label,
                             'aria-disabled': item.disabled ? 'true' : null
@@ -1632,8 +1502,12 @@
                 }
             }
 
+            const unfocusedSourceKey = retireSourceActionMenus(layer, fragment);
             patchChildren(layer, fragment);
             applyPendingSourceActionMenuFocus(sourceKey);
+            if (!sourceKey && unfocusedSourceKey) {
+                findSourceActionButton(unfocusedSourceKey)?.focus?.({ preventScroll: true });
+            }
         }
 
         function createSourceGlyphIcon(iconName, iconColorClass) {
@@ -1753,6 +1627,7 @@
             if (!shadowRoot) return;
             const listContainer = shadowRoot.querySelector('#sources-list');
             if (!listContainer) return;
+            const listBefore = listMotion.capture(listContainer);
             const container = shadowRoot.querySelector('.sp-container');
             sourceRenderGeneration += 1;
 
@@ -1770,7 +1645,6 @@
                 }
             }
             bindSourceIconFallbackDelegation(listContainer);
-            bindSpotlightPointerTracking(listContainer);
             bindSourceWindowingScroll(listContainer);
             updateEstimatedSourceWindowRowHeight(listContainer);
             syncActiveSourceActionMenuState();
@@ -2155,13 +2029,6 @@
             lastVisibleLogicalSourceKeys = visibleSourceKeysForWindow.slice();
             let materializedSourceCount = 0;
             let renderedGroupDragCount = 0;
-            let listMotionIndex = 0;
-
-            const getNextListMotionStyle = () => {
-                const motionIndex = getCappedMotionIndex(listMotionIndex);
-                listMotionIndex += 1;
-                return `--sp-list-item-index:${motionIndex};`;
-            };
 
             const joinAccessibleTreePath = (parentPath, ownTitle) => (
                 parentPath ? `${parentPath} / ${ownTitle}` : ownTitle
@@ -2245,13 +2112,12 @@
                 let titleAttr = false;
                 if (isFailed) titleAttr = getMessage('ui_source_import_failed');
                 if (isLoading) titleAttr = getMessage('ui_source_parsing');
-                const motionStyle = getNextListMotionStyle();
                 const sourceTitle = source.title || getMessage('ui_source_untitled');
                 const sourcePath = joinAccessibleTreePath(parentPath, sourceTitle);
                 const sourceDragInstructionsId = `sp-drag-source-instructions-${materializedSourceCount}`;
 
                 return el('div', {
-                    className: 'source-item sp-list-item-enter sp-spotlight-surface' + extraClasses,
+                    className: 'source-item' + extraClasses,
                     role: 'listitem',
                     'aria-label': sourcePath,
                     'aria-posinset': sourceWindowOrdinal >= 0
@@ -2267,7 +2133,6 @@
                             ? String(sourceWindowOrdinal)
                             : ''
                     },
-                    style: motionStyle,
                     title: titleAttr
                 }, [
                     el('button', {
@@ -2456,7 +2321,6 @@
                 group,
                 level,
                 childrenElements,
-                motionStyle,
                 groupPath,
                 hasLogicalChildren = childrenElements.length > 0
             ) => {
@@ -2511,16 +2375,16 @@
                 }
 
                 const groupEl = el('div', {
-                    className: 'group-container sp-list-item-enter' + (isGated ? ' gated' : '') + (group.isNewlyCreated ? ' sp-folder-enter' : ''),
+                    className: 'group-container' + (isGated ? ' gated' : ''),
                     role: 'listitem',
                     'aria-label': groupPath,
                     dataset: {
                         groupId: group.id,
                         treeDepth: String(level)
                     },
-                    style: `--sp-tree-indent:${Math.min(level, MAX_VISIBLE_TREE_INDENT_LEVEL) * TREE_INDENT_STEP_PX}px;${motionStyle}`
+                    style: `--sp-tree-indent:${Math.min(level, MAX_VISIBLE_TREE_INDENT_LEVEL) * TREE_INDENT_STEP_PX}px;`
                 }, [
-                    el('div', { className: 'group-header sp-spotlight-surface', draggable: 'false', dataset: { dragType: 'group', groupId: group.id } }, [
+                    el('div', { className: 'group-header', draggable: 'false', dataset: { dragType: 'group', groupId: group.id } }, [
                         el('button', {
                             type: 'button',
                             className: 'sp-drag-handle',
@@ -2647,7 +2511,6 @@
                             task.frame.group,
                             task.frame.level,
                             task.frame.childrenElements,
-                            task.frame.motionStyle,
                             task.frame.groupPath,
                             task.frame.hasLogicalChildren
                         );
@@ -2684,7 +2547,6 @@
                         group,
                         level: task.level,
                         childrenElements: [],
-                        motionStyle: getNextListMotionStyle(),
                         groupPath,
                         hasLogicalChildren: false,
                         parentFrame: task.parentFrame
@@ -2908,7 +2770,8 @@
                 );
                 const actionBar = el('div', {
                     className: 'sp-batch-action-bar',
-                    role: 'listitem'
+                    role: 'listitem',
+                    style: getBatchBarStartStyle()
                 }, [
                     el('div', {
                         className: 'sp-batch-toolbar',
@@ -2921,10 +2784,12 @@
                             role: 'status',
                             'aria-live': 'polite',
                             'aria-atomic': 'true'
-                        }, [getMessage('ui_batch_selection_breakdown', [
-                            String(visibleSelectedCount),
-                            String(hiddenSelectedCount)
-                        ])]),
+                        }, [hiddenSelectedCount > 0
+                            ? getMessage('ui_batch_selection_breakdown', [
+                                String(visibleSelectedCount),
+                                String(hiddenSelectedCount)
+                            ])
+                            : getMessage('ui_batch_selected_count', [String(visibleSelectedCount)])]),
                         el('button', {
                             className: 'sp-button sp-glare-hover sp-batch-select-visible-btn',
                             disabled: visibleBatchOperableKeys.size === 0 || allVisibleSelected || getIsDeletingSources()
@@ -2970,7 +2835,7 @@
                                     disabled: getIsDeletingSources()
                                 }, getIsDeletingSources()
                                     ? [getMessage('ui_deleting')]
-                                    : createBatchCountMessageChildren('ui_delete_count', pendingBatchKeys.size, 'batch-delete'))
+                                    : [getMessage('ui_delete_count', [String(pendingBatchKeys.size)])])
                             ])
                             : null
                     ])
@@ -3005,7 +2870,7 @@
                 hiddenSelected: batchHiddenSelectedCount,
                 visibleBatchOperable: visibleBatchOperableKeys.size
             });
-            const previousBatchCountSnapshot = collectBatchCountSnapshot(listContainer);
+            const didBatchBarLoseFocus = !state.isBatchMode && retireBatchActionBar(listContainer);
             if (typeof deps.onBeforeRowsPatch === 'function') {
                 try { deps.onBeforeRowsPatch(); } catch (_) { /* ignore hook errors */ }
             }
@@ -3033,7 +2898,14 @@
                     listContainer.dataset[key] = Number(value).toFixed(3);
                 }
             });
-            animateBatchCountChanges(listContainer, previousBatchCountSnapshot);
+            if (didBatchBarLoseFocus && !shadowRoot.activeElement) batchToggleBtn?.focus();
+            // Keyboard focus must not stop on a row that is still behind the bar.
+            const batchBarHeight = state.isBatchMode
+                ? listContainer.querySelector?.('.sp-batch-action-bar')?.offsetHeight
+                : 0;
+            if (listContainer.style) {
+                listContainer.style.scrollPaddingBottom = batchBarHeight ? `${batchBarHeight + 16}px` : '';
+            }
             renderSourceActionMenuLayer();
 
             // Post-render hook: when a drag is in progress, the reflow session's
@@ -3050,6 +2922,8 @@
             if (typeof deps.onAfterRender === 'function') {
                 try { deps.onAfterRender(); } catch (_) { /* ignore hook errors */ }
             }
+            // After the hook: a new folder's name field changes the header height.
+            listMotion.commit(listContainer, listBefore);
         }
 
         function scheduleRender(options = {}) {
@@ -3095,15 +2969,6 @@
         }
 
         return {
-            createBatchCountMessageChildren,
-            collectBatchCountSnapshot,
-            animateBatchCountElement,
-            animateBatchCountChanges,
-            clearSpotlightSurface,
-            updateSpotlightSurfaceFromPointer,
-            handleSpotlightPointerMove,
-            handleSpotlightPointerLeave,
-            bindSpotlightPointerTracking,
             getNormalizedSearchQuery,
             createHighlightedTextChildren,
             updateSearchResultCount,
