@@ -187,9 +187,10 @@ describe('direct-action auto-label guard', () => {
 describe('extension enabled flag across SPA entry and tabs', () => {
     afterEach(teardownGlobalMocks);
 
-    function loadWithStoredEnabled(enabled, pathname) {
+    function loadWithStoredEnabled(enabled, pathname, prepare = () => {}) {
         jest.resetModules();
         setupGlobalMocks();
+        prepare();
         global.window.location.pathname = pathname;
         global.chrome.runtime.sendMessage.mockImplementation((message, cb) => {
             if (typeof cb !== 'function') return;
@@ -287,6 +288,30 @@ describe('extension enabled flag across SPA entry and tabs', () => {
         mod._destroyContentInstanceForTest();
 
         expect(global.chrome.storage.onChanged.removeListener).toHaveBeenCalledWith(onStorageChanged);
+    });
+
+    it('stops following the page theme when the content instance is destroyed', async () => {
+        const mod = loadWithStoredEnabled(true, '/', () => {
+            global.window.matchMedia = jest.fn(() => ({
+                addEventListener: jest.fn(),
+                removeEventListener: jest.fn()
+            }));
+        });
+        await flushPromises();
+        const rootObserver = global.__mutationObserverInstances.find((observer) => (
+            observer.observe.mock.calls.some(([target]) => target === global.document.documentElement)
+        ));
+        const schemeIndex = global.window.matchMedia.mock.calls.findIndex(([query]) => query.includes('color-scheme'));
+        const scheme = global.window.matchMedia.mock.results[schemeIndex].value;
+        const [, onSchemeChange] = scheme.addEventListener.mock.calls.find(([type]) => type === 'change');
+        const [, onTransitionEnd] = global.document.addEventListener.mock.calls.find(([type]) => type === 'transitionend');
+        expect(rootObserver.disconnect).not.toHaveBeenCalled();
+
+        mod._destroyContentInstanceForTest();
+
+        expect(rootObserver.disconnect).toHaveBeenCalledTimes(1);
+        expect(scheme.removeEventListener).toHaveBeenCalledWith('change', onSchemeChange);
+        expect(global.document.removeEventListener).toHaveBeenCalledWith('transitionend', onTransitionEnd);
     });
 });
 
