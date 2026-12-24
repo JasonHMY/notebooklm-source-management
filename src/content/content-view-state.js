@@ -448,6 +448,18 @@
             return Boolean(getIsSearchExpanded()) || hasCurrentSearchValue(searchInput);
         }
 
+        // Keeps the field in its final box until the closing clip has really ended.
+        // Reopening halfway cancels that transition, so nothing runs late.
+        function isSearchStillClosing(searchContainer, expanded) {
+            searchContainer.classList.toggle('is-collapsing', !expanded);
+            if (expanded || typeof searchContainer.getAnimations !== 'function') return false;
+            const closing = searchContainer.getAnimations()
+                .find((animation) => animation.transitionProperty === 'clip-path');
+            if (!closing) return false;
+            closing.finished.then(syncSearchUi, () => {});
+            return true;
+        }
+
         function syncSearchUi() {
             const {
                 controls,
@@ -474,11 +486,17 @@
             const label = getMessage('ui_filter_sources');
             const closeLabel = getMessage('ui_cancel');
 
-            controls.classList.toggle('is-search-expanded', expanded);
+            const focused = getShadowRoot().activeElement;
+            const returnsFocus = !expanded && Boolean(focused)
+                && (focused === searchInput || focused === searchCloseButton);
+            const stillClosing = isSearchStillClosing(searchContainer, expanded);
+            const shown = expanded || stillClosing;
+
+            controls.classList.toggle('is-search-expanded', shown);
             controls.classList.toggle('has-active-query', hasValue);
-            searchCluster.classList.toggle('is-search-expanded', expanded);
+            searchCluster.classList.toggle('is-search-expanded', shown);
             searchCluster.classList.toggle('has-value', hasValue);
-            searchContainer.classList.toggle('is-expanded', expanded);
+            searchContainer.classList.toggle('is-expanded', shown);
             searchContainer.classList.toggle('has-value', hasValue);
             if (searchInput.value !== (state.filterQuery || '')) {
                 searchInput.value = state.filterQuery || '';
@@ -488,13 +506,15 @@
             searchButton.setAttribute('title', label);
             searchButton.setAttribute('aria-label', label);
             searchButton.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-            searchCloseButton.classList.toggle('is-visible', expanded);
+            searchCloseButton.classList.toggle('is-visible', shown);
             searchCloseButton.setAttribute('title', closeLabel);
             searchCloseButton.setAttribute('aria-label', closeLabel);
             searchCloseButton.setAttribute('aria-hidden', expanded ? 'false' : 'true');
             searchCloseButton.tabIndex = expanded ? 0 : -1;
 
-            if (!expanded && typeof searchInput.blur === 'function') {
+            if (returnsFocus && typeof searchButton.focus === 'function') {
+                searchButton.focus();
+            } else if (!expanded && typeof searchInput.blur === 'function') {
                 searchInput.blur();
             }
         }

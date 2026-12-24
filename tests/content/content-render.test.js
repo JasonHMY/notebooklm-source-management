@@ -707,10 +707,10 @@ describe('manager shell structure', () => {
         jest.resetModules();
         require('../../src/content/content-style-text.js');
 
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('.sp-search-container {');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('width: 0;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('opacity: 0;');
-        expect(global.NSM_CONTENT_STYLE_TEXT).toContain('pointer-events: none;');
+        const collapsed = extractCssBlock(global.NSM_CONTENT_STYLE_TEXT, '.sp-search-container {');
+        expect(collapsed).toContain('position: absolute;');
+        expect(collapsed).toContain('visibility: hidden;');
+        expect(collapsed).toContain('pointer-events: none;');
     });
 
     it('gives the batch toolbar toggle an accent-tinted active state like the other toggles', () => {

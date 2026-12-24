@@ -453,6 +453,8 @@ Search implementation details:
 - Container: `.sp-search-container`
 - Input: `#sp-search`
 - Icon button: `#sp-search-btn`
+- Expanding gives the field its final box in the same frame, takes focus, and accepts input at once; only `clip-path` moves, from the search button outwards. Never animate its width, margin, or padding
+- Collapsing plays the clip back to the button, then releases the row. Focus that was in the field or on Close returns to the search button
 - Search updates coalesce within an `80ms` interaction budget; scheduled work uses a short `16ms` timer
 - Enter triggers immediate search
 - The result summary reserves enough trailing space for the normal panel width. When ellipsized, both the status and underlying search input expose the complete localized summary through `title`; the count only switches to the compact `74px` width at manager widths of `320px` or less.

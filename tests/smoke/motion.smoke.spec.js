@@ -497,3 +497,82 @@ test('selected sources hidden by a search stay counted in the batch bar', async 
     await expect(page.locator('.sp-batch-selection-count')).toHaveText('1 visible selected · 1 hidden selected');
     await page.close();
 });
+
+[null, 240].forEach((width) => test(`the search field is revealed in its final box${width ? ` at ${width}px` : ''}`, async () => {
+    const page = await openNotebook(8, `search-field-${width || 'wide'}`);
+    const result = await page.evaluate(async (panelWidth) => {
+        const host = document.querySelector('#sources-plus-root');
+        const root = host.shadowRoot;
+        if (panelWidth) host.style.cssText += `;width:${panelWidth}px;min-width:0`;
+        const get = (selector) => root.querySelector(selector);
+        const [field, input, button, close] = [
+            '.sp-search-container', '#sp-search', '#sp-search-btn', '#sp-search-close-btn'
+        ].map(get);
+        const box = (element) => {
+            const rect = element.getBoundingClientRect();
+            return [rect.left, rect.top, rect.width, rect.height].map(Math.round);
+        };
+        const layout = () => [field, input, button, close].map(box);
+        const moving = () => field.getAnimations().map((animation) => animation.transitionProperty);
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        const controlsBefore = box(get('.sp-controls'));
+
+        button.click();
+        const first = layout();
+        const usable = root.activeElement === input;
+        document.execCommand('insertText', false, 'source 00');
+        const typed = input.value;
+        const clip = getComputedStyle(field).clipPath;
+        const opening = moving();
+        await frame();
+        await frame();
+        const middle = layout();
+        field.getAnimations().forEach((animation) => animation.finish());
+        const last = layout();
+        const panel = get('.sp-container').getBoundingClientRect();
+        const inside = [field, button, close].every((element) => {
+            const rect = element.getBoundingClientRect();
+            return rect.left >= panel.left - 1 && rect.right <= panel.right + 1 && rect.width > 30;
+        });
+
+        close.focus();
+        close.click();
+        const closing = {
+            moving: moving(),
+            sameBox: JSON.stringify(box(field)) === JSON.stringify(last[0]),
+            focus: root.activeElement?.id,
+            duration: field.getAnimations()[0]?.effect.getComputedTiming().duration
+        };
+        for (let index = 0; index < 10; index += 1) {
+            button.click();
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        const state = { expanded: button.getAttribute('aria-expanded'), focus: root.activeElement?.id };
+        if (state.expanded === 'true') close.click();
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        const rest = {
+            controls: box(get('.sp-controls')),
+            hidden: [field, close].map((element) => getComputedStyle(element).visibility),
+            classes: field.className,
+            focus: root.activeElement?.id
+        };
+        return { first, middle, last, usable, typed, clip, opening, inside, closing, rest, controlsBefore };
+    }, width);
+    expect(result.usable).toBe(true);
+    expect(result.typed).toBe('source 00');
+    expect(result.opening).toEqual(['clip-path']);
+    expect(result.clip).toContain('100%');
+    expect(result.middle).toEqual(result.first);
+    expect(result.last).toEqual(result.first);
+    expect(result.inside).toBe(true);
+    expect(result.closing).toEqual({
+        moving: ['clip-path'], sameBox: true, focus: 'sp-search-btn', duration: 229
+    });
+    expect(result.rest).toEqual({
+        controls: result.controlsBefore,
+        hidden: ['hidden', 'hidden'],
+        classes: expect.not.stringContaining('is-expanded'),
+        focus: 'sp-search-btn'
+    });
+    await page.close();
+}));

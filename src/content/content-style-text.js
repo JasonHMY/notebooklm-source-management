@@ -322,11 +322,6 @@
                 min-width: 0;
                 max-width: 100%;
                 overflow: visible;
-                transform-origin: right center;
-                transition:
-                    max-width var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    opacity var(--sp-motion-medium) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized);
             }
             .sp-controls > .sp-button,
             .sp-toolbar-actions > button {
@@ -518,7 +513,6 @@
                 position: relative;
                 isolation: isolate;
                 flex: 0 0 auto;
-                transition: flex-basis var(--sp-motion-slow) var(--sp-ease-emphasized);
             }
             .sp-controls.is-search-expanded .sp-search-cluster {
                 grid-column: 1 / -1;
@@ -542,29 +536,26 @@
                 font-size: 18px;
             }
             .sp-search-close.sp-icon-button {
-                width: 0;
-                min-width: 0;
-                padding: 0;
-                margin-left: 0;
-                opacity: 0;
-                overflow: hidden;
-                pointer-events: none;
-                transform: translateX(-14px) scale(0.72);
-                transition: width var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    margin-left var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    opacity var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    background-color var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-base) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-base) var(--sp-ease-standard);
-            }
-            .sp-search-close.is-visible {
-                width: 34px;
-                min-width: 34px;
+                position: absolute;
+                visibility: hidden;
+                flex: 0 0 34px;
                 margin-left: 8px;
+                opacity: 0;
+                pointer-events: none;
+                transition:
+                    opacity var(--sp-fade-in) var(--sp-ease-fade),
+                    background-color var(--sp-hover-out) var(--sp-ease-standard);
+            }
+            .sp-search-close.sp-icon-button.is-visible {
+                position: relative;
+                visibility: visible;
                 opacity: 1;
                 pointer-events: auto;
-                transform: translateX(0) scale(1);
+            }
+            .sp-search-container.is-collapsing + .sp-search-close.sp-icon-button {
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity var(--sp-fade-out) var(--sp-ease-fade);
             }
             .sp-view-state {
                 display: flex;
@@ -699,45 +690,37 @@
                 position: relative;
                 isolation: isolate;
             }
+            /* Expanding gives the field its final box first; only the clip moves,
+               away from the search button and back to it. */
             .sp-search-container {
-                position: relative;
+                position: absolute;
+                visibility: hidden;
                 display: flex;
                 align-items: center;
-                flex: 0 0 0;
-                width: 0;
-                min-width: 0;
+                box-sizing: border-box;
                 height: 34px;
-                margin-left: 0;
                 overflow: hidden;
-                opacity: 0;
                 pointer-events: none;
-                border: 1px solid transparent;
+                border: 1px solid var(--sp-border-medium);
                 border-radius: 999px;
-                background: transparent;
-                box-shadow: none;
-                transform-origin: right center;
-                transition:
-                    flex-basis var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    width var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    min-width var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    margin-left var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    opacity var(--sp-motion-base) var(--sp-ease-standard),
-                    border-color var(--sp-motion-medium) var(--sp-ease-standard),
-                    background-color var(--sp-motion-medium) var(--sp-ease-standard),
-                    box-shadow var(--sp-motion-medium) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized);
+                background: var(--sp-bg-button);
+                box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+                clip-path: inset(-20px 100% -20px 0);
+                transition: clip-path var(--sp-surface-in) var(--sp-ease-spring);
             }
             .sp-search-container.is-expanded {
-                flex: 0 1 min(300px, calc(100% - 42px));
-                width: min(300px, calc(100% - 42px));
+                position: relative;
+                visibility: visible;
+                flex: 0 1 300px;
                 min-width: 0;
                 margin-left: 8px;
-                opacity: 1;
                 pointer-events: auto;
-                border-color: var(--sp-border-medium);
-                background-color: var(--sp-bg-button);
-                box-shadow: 0 6px 18px rgba(0,0,0,0.08);
-                transform: translateZ(0);
+                clip-path: inset(-20px);
+            }
+            .sp-search-container.is-expanded.is-collapsing {
+                pointer-events: none;
+                clip-path: inset(-20px 100% -20px 0);
+                transition-duration: var(--sp-surface-out);
             }
             .sp-search-container.is-expanded:focus-within {
                 background-color: var(--sp-bg-button);
@@ -756,25 +739,11 @@
                 font-weight: 500;
                 background-color: transparent;
                 color: var(--sp-text-primary);
-                transition:
-                    opacity var(--sp-motion-base) var(--sp-ease-standard),
-                    transform var(--sp-motion-slow) var(--sp-ease-emphasized),
-                    padding var(--sp-motion-slow) var(--sp-ease-emphasized);
                 outline: none;
                 box-shadow: none;
-                opacity: 0;
-                pointer-events: none;
-                transform: translateX(18px);
-            }
-            .sp-search-container.is-expanded #sp-search {
-                opacity: 1;
-                pointer-events: auto;
-                transform: translateX(0);
-                transition-delay: 0.08s, 0.08s, 0.08s;
             }
             #sp-search:focus {
                 background-color: transparent;
-                transform: none;
             }
             #sp-search::-webkit-search-cancel-button {
                 display: none;
